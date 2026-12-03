@@ -175,3 +175,12 @@ test('validateQuestions enforces shape', () => {
   assert.throws(() => L.validateQuestions({ questions: [{ question: 'Q?', options: ['a', 'b'], correctIndex: 2 }] }), /correctIndex/);
   assert.throws(() => L.validateQuestions({ questions: [] }, 3), /Expected 3/);
 });
+
+test('previousMajorRev compares against the last major revision', () => {
+  assert.deepEqual(L.previousMajorRev(['3', '2.1', '2', '1'], '3', '2.1'), { rev: '2', found: true });
+  assert.deepEqual(L.previousMajorRev(['4', '3', '2.2', '2.1', '2'], '4', '3'), { rev: '3', found: true });
+  assert.deepEqual(L.previousMajorRev(['02', '1.1', '01'], '02', '1.1'), { rev: '1', found: true });
+  assert.deepEqual(L.previousMajorRev(['3', '2.1'], '3', '2.1'), { rev: '2', found: false }, 'Rev 2 missing on Drive');
+  assert.deepEqual(L.previousMajorRev(['1'], '1', 'N/A'), { rev: '', found: false }, 'initial release');
+  assert.deepEqual(L.previousMajorRev(['5', '3'], '5', '4'), { rev: '3', found: true }, 'uses what exists on Drive');
+});

@@ -23,7 +23,7 @@ function getAppState() {
       .filter(function (r) { return r.Status !== STATUS.SENT && r.Status !== STATUS.SKIPPED; })
       .map(function (r) {
         return {
-          key: r.Key, dcr: r.DCR, docId: r['Document ID'], title: r.Title, oldRev: String(r['Old Rev']), newRev: String(r['New Rev']),
+          key: r.Key, dcr: r.DCR, docId: r['Document ID'], title: r.Title, oldRev: String(r['Old Rev']), comparedRev: String(r['Compared Rev'] || ''), newRev: String(r['New Rev']),
           changeType: r['Type of Change'], summary: r['Summary of Changes'], dcrTraining: r['DCR Training Required'],
           trainingType: r['Type of Training'], status: r.Status, suggested: Number(r['Suggested Questions']) || 5,
           count: Number(r['Question Count']) || null, diffStats: r['Diff Stats'] ? JSON.parse(r['Diff Stats']) : null,

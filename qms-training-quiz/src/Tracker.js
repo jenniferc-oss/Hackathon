@@ -8,7 +8,7 @@ var SHEETS = {
     name: 'Revisions',
     headers: ['Key', 'DCR', 'DCR Folder ID', 'Implementation Doc ID', 'Document ID', 'Title', 'Old Rev', 'New Rev',
       'Type of Change', 'Summary of Changes', 'DCR Training Required', 'Type of Training', 'Status',
-      'Suggested Questions', 'Question Count', 'New File ID', 'Old File ID', 'Diff Stats', 'Questions JSON',
+      'Suggested Questions', 'Question Count', 'Compared Rev', 'New File ID', 'Old File ID', 'Diff Stats', 'Questions JSON',
       'Form ID', 'Form URL', 'Form Edit URL', 'Detected At', 'Sent At', 'Notes']
   },
   assignments: {

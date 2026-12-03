@@ -12,7 +12,7 @@ In Implementation folder ──hourly scan──▶ DCR "(Implementation)" doc, 
                                             │  major revisions only (3, 01 — not 2.1)
                                             │  skip: forms/templates/logs, obsoletions
                                             ▼
-                    QMS folder: find "<Doc> Rev <new>" and "OBSOLETE-<Doc> Rev <old>"
+                    QMS folder: find "<Doc> Rev <new>" and the last major "OBSOLETE-<Doc> Rev <n>"
                                             │  paragraph diff → suggested question count
                                             ▼
           Admin email + web app: choose number of questions ──▶ Claude writes questions
@@ -76,7 +76,7 @@ Team name mappings are in `DEFAULT_TEAM_ALIASES` in `src/Logic.js`. Edit them if
 
 ### Status rules (dashboard)
 
-Only major revisions get a quiz. A major revision has no decimal (`3`, `01`). Minor revisions (`2.1`) are ignored, and so is `2.0`, because it is written as [major].[minor]. The quiz covers the changes from the DCR's "Old Rev" to the new revision.
+Only major revisions get a quiz. A major revision has no decimal (`3`, `01`). Minor revisions (`2.1`) are ignored, and so is `2.0`, because it is written as [major].[minor]. The quiz compares the new revision with the **last major revision**, so changes made in any minor revisions in between are included. For example, 2 → 2.1 → 3 compares Rev 3 against Rev 2, not 2.1. The app finds the highest major revision below the new one under the QMS folder, including `OBSOLETE-` copies. The admin card shows which revision was used. If that revision can't be found, the card says so. An admin can then paste the right file ID; minor-revision files are rejected there.
 
 The pass mark is **100%**. Retakes are unlimited, and every submission is logged on the Attempts tab and shown under each person on the dashboard.
 

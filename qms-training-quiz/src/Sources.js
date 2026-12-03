@@ -90,8 +90,9 @@ function pickRevisionFile(files, rev, preferCurrent) {
 function locateRevisionFiles(change) {
   var files = findDocFiles(change.docId);
   var newFile = pickRevisionFile(files, change.newRev, true);
-  var oldFile = pickRevisionFile(files, change.oldRev, false);
-  return { newFile: newFile, oldFile: oldFile, candidates: files.length };
+  var prev = previousMajorRev(files.map(function (f) { return f.rev; }), change.newRev, change.oldRev);
+  var oldFile = prev.found ? pickRevisionFile(files, prev.rev, false) : null;
+  return { newFile: newFile, oldFile: oldFile, comparedRev: prev.rev, candidates: files.length };
 }
 
 /** Plain text of a Google Doc, .docx or PDF. Non-Google files are converted in a temporary copy. */

@@ -158,12 +158,12 @@ function renderRevision(r) {
   var ds = r.diffStats ? (r.oldFileUrl ? r.diffStats.added + ' paragraphs added, ' + r.diffStats.removed + ' removed' : 'No previous revision – whole document') : '';
   var links = [
     r.newFileUrl ? '<a target="_blank" href="' + esc(r.newFileUrl) + '">New Rev ' + esc(r.newRev) + '</a>' : '',
-    r.oldFileUrl ? '<a target="_blank" href="' + esc(r.oldFileUrl) + '">Previous Rev ' + esc(r.oldRev) + '</a>' : '',
+    r.oldFileUrl ? '<a target="_blank" href="' + esc(r.oldFileUrl) + '">Last major Rev ' + esc(r.comparedRev || r.oldRev) + '</a>' : '',
     r.dcrDocUrl ? '<a target="_blank" href="' + esc(r.dcrDocUrl) + '">DCR</a>' : ''
   ].filter(Boolean).join(' · ');
   var h = '<div class="card" id="card-' + esc(r.key) + '">' +
     '<div class="row"><h3>' + esc(r.docId) + ' — ' + esc(r.title) + '</h3>' + statusPill(r.status) + '</div>' +
-    '<div class="meta">' + esc(r.dcr) + ' · Rev ' + esc(r.oldRev || '—') + ' → ' + esc(r.newRev) + ' · ' + esc(r.changeType) +
+    '<div class="meta">' + esc(r.dcr) + ' · Rev ' + esc(r.oldRev || '—') + ' → ' + esc(r.newRev) + (r.comparedRev && r.comparedRev !== r.oldRev ? ' (quiz compares Rev ' + esc(r.comparedRev) + ' → ' + esc(r.newRev) + ')' : '') + ' · ' + esc(r.changeType) +
     (r.trainingType ? ' · Training: ' + esc(r.trainingType) : '') + (ds ? ' · ' + esc(ds) : '') + '</div>' +
     '<div class="meta">' + links + '</div>' +
     (r.summary ? '<div class="summary"><strong>DCR summary:</strong> ' + esc(r.summary) + '</div>' : '') +
@@ -172,7 +172,7 @@ function renderRevision(r) {
   if (/attention/i.test(r.status)) {
     h += '<p class="meta">Paste the Drive file IDs (from the file URL) if the files were not found automatically.</p>' +
       '<div class="row"><input type="text" id="nf-' + esc(r.key) + '" placeholder="New revision file ID">' +
-      '<input type="text" id="of-' + esc(r.key) + '" placeholder="Previous revision file ID (optional)">' +
+      '<input type="text" id="of-' + esc(r.key) + '" placeholder="Last major revision file ID (optional)">' +
       '<button class="btn primary" onclick="setFiles(\'' + esc(r.key) + '\', this)">Use these files</button>' +
       '<button class="btn danger" onclick="skip(\'' + esc(r.key) + '\', this)">Skip</button></div>';
   } else if (/awaiting/i.test(r.status)) {

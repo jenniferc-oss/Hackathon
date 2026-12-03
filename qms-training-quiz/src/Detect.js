@@ -102,16 +102,23 @@ function locateAndMeasure(c) {
       return out;
     }
     out['New File ID'] = loc.newFile.id;
-    if (loc.oldFile) out['Old File ID'] = loc.oldFile.id;
+    if (loc.oldFile) { out['Old File ID'] = loc.oldFile.id; out['Compared Rev'] = loc.comparedRev; }
     var newParas = splitParagraphs(fileText(loc.newFile.id));
     var stats;
     if (loc.oldFile) {
       stats = diffStats(diffParagraphs(splitParagraphs(fileText(loc.oldFile.id)), newParas));
+      var dcrOld = normalizeRev(c.oldRev);
+      if (dcrOld && Number(loc.comparedRev) < Math.floor(Number(dcrOld))) {
+        out.Notes = 'Rev ' + Math.floor(Number(dcrOld)) + ' was not found on Drive, so this compares against older Rev ' + loc.comparedRev +
+          ' and may ask about changes already trained. Link the right file if needed.';
+      } else if (dcrOld && dcrOld !== loc.comparedRev) {
+        out.Notes = 'Compared against Rev ' + loc.comparedRev + ' (last major revision), so changes made in minor revisions since then (DCR old rev ' + c.oldRev + ') are included.';
+      }
     } else {
       stats = { added: newParas.length, removed: 0, unchanged: 0 };
       out.Notes = initial
         ? 'Initial release – questions will cover the whole document.'
-        : 'Previous Rev ' + c.oldRev + ' not found – questions will cover the whole new revision unless an admin links the old file.';
+        : 'Last major revision' + (loc.comparedRev ? ' (Rev ' + loc.comparedRev + ')' : '') + ' not found – questions will cover the whole new revision unless an admin links the old file.';
     }
     out['Diff Stats'] = JSON.stringify(stats);
     out['Suggested Questions'] = suggestQuestionCount(stats, !loc.oldFile);

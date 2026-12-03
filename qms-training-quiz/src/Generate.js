@@ -46,11 +46,12 @@ var QUESTION_SYSTEM_PROMPT = [
 function buildQuestionPrompt(rev, count, diffText, newText, hasOld) {
   var parts = [
     '<document>' + rev['Document ID'] + ' – ' + (rev.Title || '') + '</document>',
-    '<revision>Previous: ' + (rev['Old Rev'] || 'none') + ' → New: ' + rev['New Rev'] + ' (' + rev.DCR + ')</revision>',
+    '<revision>Compared against last major revision: ' + (hasOld ? rev['Compared Rev'] || rev['Old Rev'] : 'none') + ' → New: ' + rev['New Rev'] +
+      ' (' + rev.DCR + '; DCR lists previous revision as ' + (rev['Old Rev'] || 'none') + ')</revision>',
     '<dcr_summary_of_changes>\n' + (rev['Summary of Changes'] || '(none given)') + '\n</dcr_summary_of_changes>'
   ];
   if (hasOld) {
-    parts.push('<changes>\nParagraph-level differences. "- " = removed from the previous revision, "+ " = added in the new revision, unmarked lines are context.\n' + diffText + '\n</changes>');
+    parts.push('<changes>\nParagraph-level differences since the last major revision (this includes any minor revisions in between). "- " = removed from the previous revision, "+ " = added in the new revision, unmarked lines are context.\n' + diffText + '\n</changes>');
   }
   parts.push('<new_revision_full_text>\n' + newText + '\n</new_revision_full_text>');
   parts.push(hasOld
@@ -143,12 +144,20 @@ function setRevisionFiles(key, newFileId, oldFileId) {
   requireAdmin();
   var rev = findRevision(key);
   var c = { docId: rev['Document ID'], oldRev: String(rev['Old Rev']), newRev: String(rev['New Rev']) };
+  var comparedRev = '';
+  if (oldFileId) {
+    var oldName = Drive.Files.get(oldFileId, { supportsAllDrives: true, fields: 'name' }).name;
+    comparedRev = revFromTitle(oldName);
+    if (comparedRev && !isMajorRevision(comparedRev)) {
+      throw new Error('"' + oldName + '" is minor revision ' + comparedRev + '. Link the last major revision instead.');
+    }
+  }
   var newParas = splitParagraphs(fileText(newFileId));
   var stats = oldFileId
     ? diffStats(diffParagraphs(splitParagraphs(fileText(oldFileId)), newParas))
     : { added: newParas.length, removed: 0, unchanged: 0 };
   updateRevision(key, {
-    'New File ID': newFileId, 'Old File ID': oldFileId || '', 'Diff Stats': JSON.stringify(stats),
+    'New File ID': newFileId, 'Old File ID': oldFileId || '', 'Compared Rev': comparedRev, 'Diff Stats': JSON.stringify(stats),
     'Suggested Questions': suggestQuestionCount(stats, !oldFileId),
     Status: rev.Status === STATUS.NEEDS_ATTENTION ? STATUS.AWAITING_COUNT : rev.Status,
     Notes: 'Files set manually.'

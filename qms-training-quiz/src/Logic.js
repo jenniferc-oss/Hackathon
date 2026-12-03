@@ -149,6 +149,31 @@ function isMajorRevision(rev) {
   return n !== '' && !/^(?:rev\.?\s*)?\d+\.\d+/i.test(raw);
 }
 
+/**
+ * The revision a quiz compares against: the highest major revision below the
+ * new one, so changes made in minor revisions since then are included
+ * (2 -> 2.1 -> 3 compares 3 against 2).
+ * @param {string[]} availableRevs  revisions found on Drive (normalised or raw)
+ * @param {string} newRev
+ * @param {string=} dcrOldRev  the DCR's "Old Rev"; used when nothing is found on Drive
+ * @return {{rev: string, found: boolean}}
+ */
+function previousMajorRev(availableRevs, newRev, dcrOldRev) {
+  var target = Number(normalizeRev(newRev));
+  var best = -1;
+  (availableRevs || []).forEach(function (r) {
+    var n = normalizeRev(r);
+    if (!n || !isMajorRevision(r) || n.indexOf('.') >= 0) return;
+    var v = Number(n);
+    if (v < target && v > best) best = v;
+  });
+  if (best >= 0) return { rev: String(best), found: true };
+  var old = normalizeRev(dcrOldRev);
+  if (!old) return { rev: '', found: false };
+  var major = Math.floor(Number(old));
+  return { rev: major >= 1 && major < target ? String(major) : '', found: false };
+}
+
 /** Rows from the DCR table that should get a training quiz: major revisions of procedures / WIs. */
 function selectTrainableChanges(changes, patterns) {
   return (changes || []).filter(function (c) {
@@ -552,6 +577,7 @@ if (typeof module !== 'undefined' && module.exports) {
     diffStats: diffStats,
     suggestQuestionCount: suggestQuestionCount,
     isMajorRevision: isMajorRevision,
+    previousMajorRev: previousMajorRev,
     addDays: addDays,
     daysBetween: daysBetween,
     assignmentStatus: assignmentStatus,
