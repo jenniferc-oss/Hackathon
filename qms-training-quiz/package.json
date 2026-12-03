@@ -1,0 +1,10 @@
+{
+  "name": "qms-training-quiz",
+  "private": true,
+  "description": "Google Apps Script app: quizzes for new QMS procedure revisions",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/check-syntax.js",
+    "push": "clasp push"
+  }
+}

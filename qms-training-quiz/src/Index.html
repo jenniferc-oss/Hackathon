@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2430; --muted: #5d6878; --line: #dde2e8;
+    --accent: #1f5fa8; --accent-ink: #ffffff; --ok: #1d7a46; --ok-bg: #e3f4ea;
+    --warn: #8a5a00; --warn-bg: #fdf1d8; --bad: #b42318; --bad-bg: #fde7e5; --info-bg: #e7effa;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --panel: #1b2129; --ink: #e6ebf1; --muted: #9aa6b5; --line: #2c3540;
+      --accent: #6aa3e8; --accent-ink: #0d1520; --ok: #6fd39b; --ok-bg: #173325;
+      --warn: #f0c060; --warn-bg: #3a2e12; --bad: #ff8a80; --bad-bg: #3d1b19; --info-bg: #1b2a3d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0 12px 0 0; }
+  nav button { border: 0; background: none; color: var(--muted); padding: 8px 12px; border-radius: 8px; font: inherit; cursor: pointer; }
+  nav button.active { background: var(--info-bg); color: var(--accent); font-weight: 600; }
+  .who { margin-left: auto; color: var(--muted); font-size: 13px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 60px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .bar h2 { margin: 0 auto 0 0; font-size: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 4px; font-size: 15px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--info-bg); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 7px 13px; border-radius: 8px; font: inherit; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  input[type=text], input[type=email], select, textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+  textarea { width: 100%; resize: vertical; }
+  .summary { margin: 10px 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+  .note { padding: 9px 12px; border-radius: 8px; margin: 8px 0; font-size: 13px; }
+  .note.warn { background: var(--warn-bg); color: var(--warn); }
+  .note.bad { background: var(--bad-bg); color: var(--bad); }
+  .note.ok { background: var(--ok-bg); color: var(--ok); }
+  .q { border-top: 1px solid var(--line); padding: 12px 0; }
+  .q .opt { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+  .q .opt input[type=text] { flex: 1; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .tile .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .l { color: var(--muted); font-size: 13px; }
+  .tile.bad .v { color: var(--bad); } .tile.ok .v { color: var(--ok); }
+  .progress { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; min-width: 120px; }
+  .progress span { display: block; height: 100%; background: var(--ok); }
+  pre.mail { white-space: pre-wrap; background: var(--bg); padding: 12px; border-radius: 8px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  a { color: var(--accent); }
+  .hidden { display: none; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: 90vw; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>QMS Training Quizzes</h1>
+  <nav>
+    <button id="tab-revisions" class="hidden" onclick="showTab('revisions')">New revisions</button>
+    <button id="tab-dashboard" onclick="showTab('dashboard')">Dashboard</button>
+  </nav>
+  <span class="who" id="who"></span>
+</header>
+<main>
+  <section id="revisions" class="hidden">
+    <div class="bar">
+      <h2>Revisions waiting for a quiz</h2>
+      <a id="trackerLink" target="_blank" class="meta">Tracker sheet</a>
+      <button class="btn" onclick="scanNow(this)">Scan “In Implementation” now</button>
+    </div>
+    <div id="revList"><p class="meta">Loading…</p></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="bar">
+      <h2>Training status</h2>
+      <span class="meta" id="asOf"></span>
+      <button class="btn" onclick="loadDashboard(true, this)">Refresh results</button>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card" id="byDoc"></div>
+    <div class="card">
+      <div class="bar">
+        <select id="fStatus" onchange="renderTable()">
+          <option value="">All statuses</option>
+          <option value="open">Not completed</option>
+          <option>Overdue</option>
+          <option>In progress</option>
+          <option>In progress (below pass mark)</option>
+          <option>Completed</option>
+        </select>
+        <select id="fDoc" onchange="renderTable()"><option value="">All documents</option></select>
+        <input type="text" id="fText" placeholder="Search name or role" oninput="renderTable()">
+        <span style="margin-left:auto" id="remindBox" class="hidden">
+          <button class="btn" onclick="remind(this)">Remind selected…</button>
+        </span>
+      </div>
+      <div class="table-wrap"><table id="tbl"></table></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+var state = null, dash = null, recipientsByKey = {}, mailByKey = {};
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function toast(msg, ms) { var t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, ms || 4000); }
+function call(fn, args, btn) {
+  return new Promise(function (resolve, reject) {
+    if (btn) btn.disabled = true;
+    var r = google.script.run.withSuccessHandler(function (v) { if (btn) btn.disabled = false; resolve(v); })
+      .withFailureHandler(function (e) { if (btn) btn.disabled = false; toast(e.message || String(e), 8000); reject(e); });
+    r[fn].apply(r, args || []);
+  });
+}
+function showTab(name) {
+  ['revisions', 'dashboard'].forEach(function (n) {
+    document.getElementById(n).classList.toggle('hidden', n !== name);
+    document.getElementById('tab-' + n).classList.toggle('active', n === name);
+  });
+  if (name === 'dashboard' && !dash) loadDashboard(false);
+}
+
+/* ---------------- Admin: revisions ---------------- */
+
+function statusPill(s) {
+  var cls = /attention/i.test(s) ? 'bad' : /awaiting/i.test(s) ? 'warn' : /form/i.test(s) ? 'ok' : '';
+  return '<span class="pill ' + cls + '">' + esc(s) + '</span>';
+}
+
+function renderRevisions() {
+  var el = document.getElementById('revList');
+  if (!state.revisions.length) { el.innerHTML = '<div class="card meta">Nothing waiting. New DCR folders in “In Implementation” are checked every hour.</div>'; return; }
+  el.innerHTML = state.revisions.map(renderRevision).join('');
+}
+
+function renderRevision(r) {
+  var ds = r.diffStats ? (r.oldFileUrl ? r.diffStats.added + ' paragraphs added, ' + r.diffStats.removed + ' removed' : 'No previous revision – whole document') : '';
+  var links = [
+    r.newFileUrl ? '<a target="_blank" href="' + esc(r.newFileUrl) + '">New Rev ' + esc(r.newRev) + '</a>' : '',
+    r.oldFileUrl ? '<a target="_blank" href="' + esc(r.oldFileUrl) + '">Previous Rev ' + esc(r.oldRev) + '</a>' : '',
+    r.dcrDocUrl ? '<a target="_blank" href="' + esc(r.dcrDocUrl) + '">DCR</a>' : ''
+  ].filter(Boolean).join(' · ');
+  var h = '<div class="card" id="card-' + esc(r.key) + '">' +
+    '<div class="row"><h3>' + esc(r.docId) + ' — ' + esc(r.title) + '</h3>' + statusPill(r.status) + '</div>' +
+    '<div class="meta">' + esc(r.dcr) + ' · Rev ' + esc(r.oldRev || '—') + ' → ' + esc(r.newRev) + ' · ' + esc(r.changeType) +
+    (r.trainingType ? ' · Training: ' + esc(r.trainingType) : '') + (ds ? ' · ' + esc(ds) : '') + '</div>' +
+    '<div class="meta">' + links + '</div>' +
+    (r.summary ? '<div class="summary"><strong>DCR summary:</strong> ' + esc(r.summary) + '</div>' : '') +
+    (r.notes ? '<div class="note ' + (/attention/i.test(r.status) ? 'bad' : 'warn') + '">' + esc(r.notes) + '</div>' : '');
+
+  if (/attention/i.test(r.status)) {
+    h += '<p class="meta">Paste the Drive file IDs (from the file URL) if the files were not found automatically.</p>' +
+      '<div class="row"><input type="text" id="nf-' + esc(r.key) + '" placeholder="New revision file ID">' +
+      '<input type="text" id="of-' + esc(r.key) + '" placeholder="Previous revision file ID (optional)">' +
+      '<button class="btn primary" onclick="setFiles(\'' + esc(r.key) + '\', this)">Use these files</button>' +
+      '<button class="btn danger" onclick="skip(\'' + esc(r.key) + '\', this)">Skip</button></div>';
+  } else if (/awaiting/i.test(r.status)) {
+    h += countPicker(r, 'Generate questions');
+  } else if (/drafted/i.test(r.status)) {
+    h += renderQuestions(r) +
+      '<div class="row" style="margin-top:10px">' +
+      '<button class="btn" onclick="saveQs(\'' + esc(r.key) + '\', this)">Save edits</button>' +
+      '<button class="btn primary" onclick="makeForm(\'' + esc(r.key) + '\', this)">Approve &amp; create Google Form</button></div>' +
+      '<details style="margin-top:10px"><summary class="meta">Regenerate with a different number of questions</summary>' + countPicker(r, 'Regenerate') + '</details>';
+  } else if (/form created/i.test(r.status)) {
+    h += '<div class="note ok">Form ready: <a target="_blank" href="' + esc(r.formUrl) + '">preview as a reader</a> · <a target="_blank" href="' + esc(r.formEditUrl) + '">edit</a></div>' +
+      '<div id="rcp-' + esc(r.key) + '">' + (recipientsByKey[r.key] ? renderRecipients(r.key) :
+        '<button class="btn primary" onclick="loadRecipients(\'' + esc(r.key) + '\', this)">Choose recipients</button>') + '</div>';
+  }
+  return h + '</div>';
+}
+
+function countPicker(r, label) {
+  var opts = state.countOptions.slice();
+  if (opts.indexOf(r.suggested) < 0) opts.push(r.suggested);
+  opts.sort(function (a, b) { return a - b; });
+  return '<div class="row" style="margin-top:8px"><label>How many questions? <select id="cnt-' + esc(r.key) + '">' +
+    opts.map(function (n) { return '<option value="' + n + '"' + (n === (r.count || r.suggested) ? ' selected' : '') + '>' + n + (n === r.suggested ? ' (suggested)' : '') + '</option>'; }).join('') +
+    '</select></label><button class="btn primary" onclick="gen(\'' + esc(r.key) + '\', this)">' + label + '</button>' +
+    (/awaiting/i.test(r.status) ? '<button class="btn danger" onclick="skip(\'' + esc(r.key) + '\', this)">No quiz needed</button>' : '') + '</div>';
+}
+
+function renderQuestions(r) {
+  return '<div id="qs-' + esc(r.key) + '">' + (r.questions || []).map(function (q, i) {
+    var name = 'c-' + r.key + '-' + i;
+    return '<div class="q" data-i="' + i + '">' +
+      '<label class="meta">Question ' + (i + 1) + (q.sourceSection ? ' · ' + esc(q.sourceSection) : '') + '</label>' +
+      '<textarea rows="2" class="qt">' + esc(q.question) + '</textarea>' +
+      q.options.map(function (o, j) {
+        return '<div class="opt"><input type="radio" name="' + esc(name) + '" value="' + j + '"' + (j === q.correctIndex ? ' checked' : '') + ' title="Correct answer">' +
+          '<input type="text" class="qo" value="' + esc(o) + '"></div>';
+      }).join('') +
+      '<input type="text" class="qe" style="width:100%;margin-top:4px" placeholder="Explanation shown after submitting" value="' + esc(q.explanation) + '">' +
+      '<input type="hidden" class="qs" value="' + esc(q.sourceSection) + '">' +
+      '<button class="btn danger" style="margin-top:6px" onclick="this.parentNode.remove()">Remove question</button></div>';
+  }).join('') + '</div>';
+}
+
+function collectQuestions(key) {
+  return Array.prototype.map.call(document.querySelectorAll('#qs-' + CSS.escape(key) + ' .q'), function (el) {
+    var checked = el.querySelector('input[type=radio]:checked');
+    return {
+      question: el.querySelector('.qt').value,
+      options: Array.prototype.map.call(el.querySelectorAll('.qo'), function (i) { return i.value; }),
+      correctIndex: checked ? Number(checked.value) : -1,
+      explanation: el.querySelector('.qe').value,
+      sourceSection: el.querySelector('.qs').value
+    };
+  });
+}
+
+function refreshState(s) { state = s; renderRevisions(); }
+function load() {
+  call('getAppState').then(function (s) {
+    state = s;
+    document.getElementById('who').textContent = s.user + (s.isAdmin ? ' · admin' : '');
+    if (s.isAdmin) {
+      document.getElementById('tab-revisions').classList.remove('hidden');
+      document.getElementById('remindBox').classList.remove('hidden');
+      var tl = document.getElementById('trackerLink'); tl.href = s.trackerUrl;
+      renderRevisions(); showTab('revisions');
+    } else { showTab('dashboard'); }
+  });
+}
+function scanNow(btn) { call('scanNow', [], btn).then(function (s) { refreshState(s); toast('Scan complete'); }); }
+function gen(key, btn) {
+  var n = Number(document.getElementById('cnt-' + key).value);
+  btn.textContent = 'Writing ' + n + ' questions…';
+  call('generateQuestions', [key, n], btn).then(function () { return call('getAppState'); }).then(refreshState);
+}
+function saveQs(key, btn) { call('saveQuestions', [key, collectQuestions(key)], btn).then(function () { toast('Saved'); return call('getAppState'); }).then(refreshState); }
+function makeForm(key, btn) {
+  call('saveQuestions', [key, collectQuestions(key)], btn)
+    .then(function () { btn.textContent = 'Creating form…'; return call('createForm', [key], btn); })
+    .then(function () { return call('getAppState'); }).then(refreshState);
+}
+function skip(key, btn) {
+  var why = prompt('Why is no quiz needed? (recorded in the audit log)');
+  if (why === null) return;
+  call('skipRevision', [key, why], btn).then(function () { return call('getAppState'); }).then(refreshState);
+}
+function setFiles(key, btn) {
+  var nf = document.getElementById('nf-' + key).value.trim(), of = document.getElementById('of-' + key).value.trim();
+  if (!nf) { toast('Enter the new revision file ID'); return; }
+  call('setRevisionFiles', [key, nf, of], btn).then(function () { return call('getAppState'); }).then(refreshState);
+}
+
+/* ---------------- Admin: recipients & send ---------------- */
+
+function loadRecipients(key, btn) {
+  Promise.all([call('previewRecipients', [key], btn), call('previewEmail', [key])]).then(function (res) {
+    recipientsByKey[key] = res[0]; mailByKey[key] = res[1];
+    document.getElementById('rcp-' + key).innerHTML = renderRecipients(key);
+  });
+}
+
+function renderRecipients(key) {
+  var d = recipientsByKey[key], m = mailByKey[key];
+  var h = '';
+  d.warnings.forEach(function (w) { h += '<div class="note warn">' + esc(w) + '</div>'; });
+  if (d.masterList) h += '<div class="summary"><strong>Master list (' + esc(d.masterList.matchedId) + ')</strong> — Reviewers: ' + esc(d.masterList.reviewers || '—') +
+    ' · Approvers: ' + esc(d.masterList.approvers || '—') + ' · Training: ' + esc(d.masterList.training || '—') +
+    '<br><strong>DCR training required:</strong> ' + esc(d.dcrTraining || '—') + '</div>';
+  if (d.unresolved.length) h += '<div class="note warn">Could not match to the Employee Register: ' +
+    d.unresolved.map(function (u) { return '“' + esc(u.token) + '” (' + esc(u.basis) + ')'; }).join(', ') + '. Add these people below if they need the quiz.</div>';
+  if (d.skipped.length) h += '<div class="meta">Not sent: ' + d.skipped.map(function (s) { return esc(s.id) + ' ' + esc(s.reason.toLowerCase()); }).join(', ') + '.</div>';
+  h += '<div class="table-wrap"><table id="rt-' + esc(key) + '"><tr><th></th><th>Person</th><th>Role</th><th>Why</th><th>Email</th></tr>' +
+    d.people.map(function (p, i) {
+      var badge = !p.email ? '<span class="pill bad">missing</span>' : p.emailVerified ? '' : '<span class="pill warn">unverified</span>';
+      return '<tr data-i="' + i + '"><td><input type="checkbox" class="sel"' + (p.selected ? ' checked' : '') + '></td>' +
+        '<td>' + esc(p.name) + '<div class="meta">' + esc(p.id) + (p.alreadySent ? ' · already sent' : '') + '</div></td>' +
+        '<td>' + esc(p.roleTitle) + '</td><td>' + esc(p.bases.join(', ')) + '</td>' +
+        '<td><input type="email" class="em" value="' + esc(p.email) + '" placeholder="email"> ' + badge + '</td></tr>';
+    }).join('') + '</table></div>' +
+    '<div class="row" style="margin:8px 0"><input type="text" id="addn-' + esc(key) + '" placeholder="Name"><input type="email" id="adde-' + esc(key) + '" placeholder="Email">' +
+    '<button class="btn" onclick="addPerson(\'' + esc(key) + '\')">Add person</button></div>' +
+    '<p class="meta">Email that will be sent (due date is set when you send):</p>' +
+    '<pre class="mail"><strong>Subject:</strong> ' + esc(m.subject) + '\n\n' + esc(m.body) + '</pre>' +
+    '<button class="btn primary" onclick="send(\'' + esc(key) + '\', this)">Send quiz to selected people</button>';
+  return h;
+}
+
+function addPerson(key) {
+  var n = document.getElementById('addn-' + key).value.trim(), e = document.getElementById('adde-' + key).value.trim();
+  if (!e) { toast('Enter an email'); return; }
+  recipientsByKey[key].people.push({ id: '', name: n || e, roleTitle: '', bases: ['Added manually'], email: e, emailVerified: true, selected: true });
+  document.getElementById('rcp-' + key).innerHTML = renderRecipients(key);
+}
+
+function send(key, btn) {
+  var d = recipientsByKey[key];
+  var rows = document.querySelectorAll('#rt-' + CSS.escape(key) + ' tr[data-i]');
+  var chosen = [];
+  Array.prototype.forEach.call(rows, function (tr) {
+    var p = d.people[Number(tr.getAttribute('data-i'))];
+    p.email = tr.querySelector('.em').value.trim();
+    if (tr.querySelector('.sel').checked) chosen.push({ id: p.id, name: p.name, roleTitle: p.roleTitle, email: p.email, bases: p.bases });
+  });
+  if (!chosen.length) { toast('Select at least one person'); return; }
+  var unverified = chosen.filter(function (c) { var p = d.people.filter(function (x) { return x.email === c.email; })[0]; return p && !p.emailVerified; }).length;
+  if (!confirm('Send the quiz email shown to ' + chosen.length + ' people?' + (unverified ? '\n\n' + unverified + ' email address(es) are unverified.' : ''))) return;
+  call('sendTraining', [key, chosen, mailByKey[key].subject], btn).then(function (r) {
+    toast('Sent to ' + r.sent + ' people. Due ' + r.due + '.');
+    delete recipientsByKey[key]; dash = null;
+    return call('getAppState');
+  }).then(refreshState);
+}
+
+/* ---------------- Dashboard ---------------- */
+
+function loadDashboard(refresh, btn) {
+  call('getDashboard', [!!refresh], btn).then(function (d) {
+    dash = d;
+    document.getElementById('asOf').textContent = 'As of ' + d.asOf + ' · overdue after ' + d.windowDays + ' business days · pass mark ' + d.passPercent + '%';
+    var docs = {}; d.rows.forEach(function (r) { docs[r.key] = r.docId + ' Rev ' + r.rev + ' (' + r.dcr + ')'; });
+    var f = document.getElementById('fDoc'), cur = f.value;
+    f.innerHTML = '<option value="">All documents</option>' + Object.keys(docs).map(function (k) { return '<option value="' + esc(k) + '">' + esc(docs[k]) + '</option>'; }).join('');
+    f.value = cur;
+    renderTiles(); renderByDoc(); renderTable();
+  });
+}
+
+function renderTiles() {
+  var c = { total: dash.rows.length, overdue: 0, progress: 0, done: 0 };
+  dash.rows.forEach(function (r) { if (r.status === 'Overdue') c.overdue++; else if (r.status === 'Completed') c.done++; else c.progress++; });
+  var pct = c.total ? Math.round(100 * c.done / c.total) : 0;
+  document.getElementById('tiles').innerHTML =
+    tile(c.progress, 'In progress', '') + tile(c.overdue, 'Overdue (> ' + dash.windowDays + ' business days)', c.overdue ? 'bad' : '') +
+    tile(c.done, 'Completed', 'ok') + tile(pct + '%', 'Completion rate (' + c.total + ' assigned)', '');
+}
+function tile(v, l, cls) { return '<div class="tile ' + cls + '"><div class="v">' + esc(v) + '</div><div class="l">' + esc(l) + '</div></div>'; }
+
+function renderByDoc() {
+  var by = {};
+  dash.rows.forEach(function (r) {
+    var b = by[r.key] || (by[r.key] = { label: r.docId + ' Rev ' + r.rev, dcr: r.dcr, total: 0, done: 0, overdue: 0, sent: r.sentAt });
+    b.total++; if (r.status === 'Completed') b.done++; if (r.status === 'Overdue') b.overdue++;
+  });
+  var keys = Object.keys(by);
+  if (!keys.length) { document.getElementById('byDoc').innerHTML = '<p class="meta">No quizzes have been sent yet.</p>'; return; }
+  document.getElementById('byDoc').innerHTML = '<div class="table-wrap"><table><tr><th>Document</th><th>DCR</th><th>Sent</th><th>Progress</th><th class="num">Done</th><th class="num">Overdue</th></tr>' +
+    keys.map(function (k) {
+      var b = by[k], p = Math.round(100 * b.done / b.total);
+      return '<tr><td>' + esc(b.label) + '</td><td>' + esc(b.dcr) + '</td><td>' + esc(b.sent) + '</td>' +
+        '<td><div class="progress" title="' + p + '%"><span style="width:' + p + '%"></span></div></td>' +
+        '<td class="num">' + b.done + ' / ' + b.total + '</td><td class="num">' + (b.overdue ? '<span class="pill bad">' + b.overdue + '</span>' : '0') + '</td></tr>';
+    }).join('') + '</table></div>';
+}
+
+function renderTable() {
+  if (!dash) return;
+  var fs = document.getElementById('fStatus').value, fd = document.getElementById('fDoc').value, ft = document.getElementById('fText').value.toLowerCase();
+  var rows = dash.rows.filter(function (r) {
+    if (fs === 'open' && r.status === 'Completed') return false;
+    if (fs && fs !== 'open' && r.status !== fs) return false;
+    if (fd && r.key !== fd) return false;
+    if (ft && (r.name + ' ' + r.role + ' ' + r.empId).toLowerCase().indexOf(ft) < 0) return false;
+    return true;
+  });
+  var order = { 'Overdue': 0, 'In progress (below pass mark)': 1, 'In progress': 2, 'Completed': 3 };
+  rows.sort(function (a, b) { return (order[a.status] - order[b.status]) || (b.daysOverdue - a.daysOverdue) || String(a.due).localeCompare(String(b.due)); });
+  var admin = state && state.isAdmin;
+  document.getElementById('tbl').innerHTML = '<tr>' + (admin ? '<th></th>' : '') + '<th>Person</th><th>Document</th><th>Sent</th><th>Due</th><th class="num">Attempts</th><th class="num">Best</th><th>Status</th></tr>' +
+    (rows.length ? rows.map(function (r) {
+      var cls = r.status === 'Overdue' ? 'bad' : r.status === 'Completed' ? 'ok' : /below/.test(r.status) ? 'warn' : '';
+      return '<tr>' + (admin ? '<td>' + (r.status !== 'Completed' ? '<input type="checkbox" class="rem" value="' + r.row + '">' : '') + '</td>' : '') +
+        '<td>' + esc(r.name) + '<div class="meta">' + esc(r.role) + (r.basis ? ' · ' + esc(r.basis) : '') + '</div></td>' +
+        '<td>' + esc(r.docId) + ' Rev ' + esc(r.rev) + '<div class="meta">' + esc(r.dcr) + '</div></td>' +
+        '<td>' + esc(r.sentAt) + '</td><td>' + esc(r.due) + '</td>' +
+        '<td class="num">' + r.attempts + '</td><td class="num">' + (r.best == null ? '—' : r.best + '%') + '</td>' +
+        '<td><span class="pill ' + cls + '">' + esc(r.status) + '</span>' +
+        (r.daysOverdue ? '<div class="meta">' + r.daysOverdue + ' business day' + (r.daysOverdue > 1 ? 's' : '') + ' late</div>' : '') +
+        (r.completedAt ? '<div class="meta">' + esc(r.completedAt) + '</div>' : '') +
+        (r.lastReminder ? '<div class="meta">reminded ' + esc(r.lastReminder) + '</div>' : '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" class="meta">No trainings match.</td></tr>');
+}
+
+function remind(btn) {
+  var rowsSel = Array.prototype.map.call(document.querySelectorAll('.rem:checked'), function (c) { return Number(c.value); });
+  if (!rowsSel.length) { toast('Tick the people to remind'); return; }
+  var first = dash.rows.filter(function (r) { return r.row === rowsSel[0]; })[0];
+  call('previewReminder', [first.key], btn).then(function (m) {
+    if (!confirm('Send reminders to ' + rowsSel.length + ' people?\n\nExample:\n\nSubject: ' + m.subject + '\n\n' + m.body)) return;
+    return call('sendReminders', [rowsSel], btn).then(function (r) { toast('Sent ' + r.sent + ' reminder(s)'); loadDashboard(false); });
+  });
+}
+
+load();
+</script>
+</body>
+</html>
