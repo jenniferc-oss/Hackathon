@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { CARD_PROMPT, parseCardReply } from "@/lib/domain/card";
+import { aiGate } from "@/lib/server/ai-access";
 
 export const dynamic = "force-dynamic";
 
@@ -8,10 +9,11 @@ const TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 /**
  * Reads one business-card photo with Claude and returns the fields. The photo is not stored or logged.
- * Needs ANTHROPIC_API_KEY on the server; without it the dialog falls back to typing the card in.
+ * Needs ANTHROPIC_API_KEY and SITE_PASSCODE on the server; without them the dialog falls back to typing the card in.
  */
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "not_configured" }, { status: 501 });
+  const blocked = aiGate(req);
+  if (blocked) return blocked;
   let body: { image?: unknown; mediaType?: unknown };
   try {
     body = await req.json();
