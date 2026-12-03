@@ -25,6 +25,8 @@ interface Api {
   ready: boolean; // browser edits loaded
   source: "sample" | "airtable";
   writes: boolean; // Airtable writes on: every edit goes to the base
+  /** When reading Airtable with writes off: which setting to fix. */
+  offReason: string;
   edits: number;
   /** Edits not yet in Airtable, and the last error if a write failed. */
   sync: {
@@ -52,7 +54,7 @@ export function useData(): Api {
   return v;
 }
 
-export function DataProvider({ base, source, writes, children }: { base: Dataset; source: "sample" | "airtable"; writes: boolean; children: React.ReactNode }) {
+export function DataProvider({ base, source, writes, offReason = "", children }: { base: Dataset; source: "sample" | "airtable"; writes: boolean; offReason?: string; children: React.ReactNode }) {
   const [ov, setOv] = useState<Overlay>(emptyOverlay);
   const [ready, setReady] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
@@ -170,6 +172,7 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
     ready,
     source,
     writes,
+    offReason,
     edits: editCount(ov),
     save: (k, rec) => {
       const id = rec.id || newId(k);
@@ -212,7 +215,7 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
       const rec = id ? list.find((r) => r.id === id) : undefined;
       setForm({ coll: k, rec: { ...(rec ?? defaults ?? {}) }, isNew: !rec });
     },
-  }), [d, base, router, ready, source, writes, ov, commit, live, queue, pending, setPending, pump, stray, sendStray, discardStray]);
+  }), [d, base, router, ready, source, writes, offReason, ov, commit, live, queue, pending, setPending, pump, stray, sendStray, discardStray]);
 
   return (
     <Ctx.Provider value={api}>

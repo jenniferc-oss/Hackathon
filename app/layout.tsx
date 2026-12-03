@@ -6,7 +6,7 @@ import { DataProvider } from "./data-provider";
 import { EditBanner } from "./edit-banner";
 import { GlobalSearch } from "./global-search";
 import { Copilot } from "./copilot";
-import { dataSource, getDataset, writesEnabled } from "@/lib/data";
+import { dataSource, getDataset, writesEnabled, writesOffReason } from "@/lib/data";
 import { asDept, DEPT_COOKIE } from "@/lib/domain/departments";
 import "./globals.css";
 
@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={figtree.variable}>
       <body>
-        <DataProvider base={base} source={src} writes={writes}>
+        <DataProvider base={base} source={src} writes={writes} offReason={writesOffReason()}>
           <div className="app">
             <Nav dept={dept} mode={src === "airtable" ? (writes ? "Airtable (live, writes on)" : "Airtable (live, read only)") : "Sample data (synthetic)"} />
             <main>
