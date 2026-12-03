@@ -1,7 +1,7 @@
 /**
  * Works out who should get a quiz: reviewers, approvers and training roles
  * for the document on the QMS Master List, resolved through the Employee
- * Register to people, then to emails via the Directory sheet.
+ * Register to people. Emails are generated as [first][last initial]@EMAIL_DOMAIN.
  */
 
 var MASTER_COLUMNS = {
@@ -44,18 +44,6 @@ function masterListEntry(docId) {
   return lookup(docId) || (parentProcedureId(docId) ? lookup(parentProcedureId(docId)) : null);
 }
 
-function directoryByEmpId() {
-  var out = {};
-  readObjects(SHEETS.directory).forEach(function (d) {
-    out[String(d['Emp ID']).toUpperCase()] = {
-      email: String(d.Email || '').trim(),
-      verified: /^y/i.test(String(d['Verified (Y/N)'] || '')),
-      source: d['Email Source']
-    };
-  });
-  return out;
-}
-
 /**
  * Proposed recipient list for the admin to confirm.
  * People from the master list are pre-selected; people named only in the
@@ -80,16 +68,15 @@ function previewRecipients(key) {
 
   var employees = readEmployees();
   var res = resolveRecipients(sources, employees);
-  var dir = directoryByEmpId();
+  var domain = cfg('EMAIL_DOMAIN');
   var alreadySent = {};
   readObjects(SHEETS.assignments).forEach(function (a) { if (a.Key === key) alreadySent[String(a['Emp ID']).toUpperCase()] = true; });
 
   var people = res.people.map(function (p) {
-    var d = dir[String(p.employee.id).toUpperCase()] || {};
     var fromMaster = p.bases.some(function (b) { return b !== 'DCR training'; });
     return {
       id: p.employee.id, name: p.employee.name, roleTitle: p.employee.roleTitle,
-      bases: p.bases, email: d.email || '', emailVerified: !!d.verified, emailSource: d.source || '',
+      bases: p.bases, email: staffEmail(p.employee.name, domain),
       selected: (fromMaster || !entry) && !alreadySent[String(p.employee.id).toUpperCase()],
       alreadySent: !!alreadySent[String(p.employee.id).toUpperCase()]
     };

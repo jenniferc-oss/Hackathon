@@ -14,15 +14,13 @@ var SHEETS = {
   assignments: {
     name: 'Assignments',
     headers: ['Key', 'DCR', 'Document ID', 'New Rev', 'Emp ID', 'Name', 'Role Title', 'Email', 'Basis',
-      'Sent At', 'Due Date', 'Attempts', 'Best Score %', 'Passed', 'Completed At', 'Last Reminder']
+      'Sent At', 'Due Date', 'Attempts', 'Best Score %', 'Passed', 'Completed At', 'Last Reminder',
+      'Status Override', 'Admin Comment', 'Updated By', 'Updated At']
   },
-  directory: {
-    name: 'Directory',
-    headers: ['Emp ID', 'Full Name', 'Email', 'Email Source', 'Verified (Y/N)']
-  },
-  holidays: {
-    name: 'Holidays',
-    headers: ['Date (YYYY-MM-DD)', 'Holiday']
+  attempts: {
+    name: 'Attempts',
+    headers: ['Response ID', 'Key', 'DCR', 'Document ID', 'New Rev', 'Email', 'Emp ID', 'Name',
+      'Attempt #', 'Submitted At', 'Score', 'Max Score', 'Score %', 'Passed']
   },
   log: {
     name: 'Audit Log',
@@ -53,6 +51,12 @@ function sheet(def) {
     sh = ss.insertSheet(def.name);
     sh.getRange(1, 1, 1, def.headers.length).setValues([def.headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
+  } else {
+    // Add any columns introduced by later versions of the app.
+    var have = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
+    def.headers.forEach(function (h) {
+      if (have.indexOf(h) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(h).setFontWeight('bold'); have.push(h); }
+    });
   }
   return sh;
 }
@@ -63,6 +67,7 @@ function readObjects(def) {
   var values = sh.getDataRange().getValues();
   if (values.length < 2) return [];
   var headers = values[0];
+  // Columns are addressed by header name, so reordering in the sheet is harmless.
   var out = [];
   for (var r = 1; r < values.length; r++) {
     if (values[r].every(function (v) { return v === ''; })) continue;
@@ -75,13 +80,15 @@ function readObjects(def) {
 
 function appendObject(def, obj) {
   var sh = sheet(def);
-  sh.appendRow(def.headers.map(function (h) { return obj[h] === undefined ? '' : obj[h]; }));
+  var have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  sh.appendRow(have.map(function (h) { return obj[h] === undefined ? '' : obj[h]; }));
 }
 
 function updateObject(def, rowNumber, changes) {
   var sh = sheet(def);
+  var have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   Object.keys(changes).forEach(function (h) {
-    var c = def.headers.indexOf(h);
+    var c = have.indexOf(h);
     if (c < 0) throw new Error('Unknown column ' + h + ' on ' + def.name);
     sh.getRange(rowNumber, c + 1).setValue(changes[h]);
   });
@@ -97,13 +104,6 @@ function updateRevision(key, changes) {
   var rev = findRevision(key);
   if (!rev) throw new Error('Unknown revision ' + key);
   updateObject(SHEETS.revisions, rev._row, changes);
-}
-
-function holidays() {
-  return readObjects(SHEETS.holidays).map(function (h) {
-    var d = h['Date (YYYY-MM-DD)'];
-    return d instanceof Date ? ymd(d) : String(d).slice(0, 10);
-  }).filter(String);
 }
 
 function audit(action, key, details) {

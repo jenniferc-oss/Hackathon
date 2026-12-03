@@ -24,15 +24,12 @@ function setup() {
     props.setProperty('ADMIN_EMAILS', me);
   }
 
-  // 3. Staff directory (emails are not in the Employee Register).
-  refreshDirectory();
-
-  // 4. Triggers: hourly scan for new DCR folders, response sync every 2 hours.
+  // 3. Triggers: hourly scan for new DCR folders, response sync every 2 hours.
   installTriggers();
 
   audit('setup', '', { tracker: id });
   Logger.log('Tracker: ' + ss2.getUrl());
-  Logger.log('Next: set the ANTHROPIC_API_KEY script property, check the Directory sheet, then deploy the web app.');
+  Logger.log('Next: set the ANTHROPIC_API_KEY script property, then deploy the web app.');
 }
 
 function installTriggers() {
@@ -42,59 +39,6 @@ function installTriggers() {
   });
   ScriptApp.newTrigger('scanInImplementation').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('syncResponses').timeBased().everyHours(2).create();
-}
-
-/**
- * Adds any Employee Register people missing from the Directory sheet and
- * suggests an email for them. Existing rows (and any emails you typed) are kept.
- *
- * Email sources, in order:
- *   1. Drive sharing on the released QMS folder (display name -> email) – "Drive sharing"
- *   2. CONFIG.EMAIL_PATTERN – "Pattern (unverified)"
- * Nothing is marked Verified automatically; confirm each row once.
- */
-function refreshDirectory() {
-  var employees = readEmployees();
-  var existing = {};
-  readObjects(SHEETS.directory).forEach(function (d) { existing[String(d['Emp ID']).toUpperCase()] = d; });
-  var byName = driveSharingDirectory();
-  var pattern = cfg('EMAIL_PATTERN');
-
-  employees.forEach(function (e) {
-    if (!isAssignable(e)) return;
-    var row = existing[String(e.id).toUpperCase()];
-    if (row && row.Email) return;
-    var email = '', source = '';
-    var hit = byName[String(e.name).trim().toLowerCase()];
-    if (hit) { email = hit; source = 'Drive sharing'; }
-    else if (pattern) { email = emailFromPattern(e.name, pattern); source = email ? 'Pattern (unverified)' : ''; }
-    if (row) {
-      updateObject(SHEETS.directory, row._row, { 'Full Name': e.name, Email: email, 'Email Source': source });
-    } else {
-      appendObject(SHEETS.directory, { 'Emp ID': e.id, 'Full Name': e.name, Email: email, 'Email Source': source, 'Verified (Y/N)': 'N' });
-    }
-  });
-}
-
-/** Map of lower-cased display name -> email, from who the QMS folder is shared with. */
-function driveSharingDirectory() {
-  var out = {};
-  try {
-    var token;
-    do {
-      var res = Drive.Permissions.list(cfg('QMS_RELEASED_FOLDER_ID'), {
-        supportsAllDrives: true, pageToken: token,
-        fields: 'nextPageToken, permissions(type, emailAddress, displayName)'
-      });
-      (res.permissions || []).forEach(function (p) {
-        if (p.type === 'user' && p.emailAddress && p.displayName) out[p.displayName.trim().toLowerCase()] = p.emailAddress;
-      });
-      token = res.nextPageToken;
-    } while (token);
-  } catch (err) {
-    Logger.log('Could not read folder sharing for email lookup: ' + err);
-  }
-  return out;
 }
 
 /** Employee Register rows as {id, roleTitle, department, name, status}. */

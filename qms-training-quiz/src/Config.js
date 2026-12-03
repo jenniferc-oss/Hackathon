@@ -36,11 +36,11 @@ var CONFIG = {
    */
   DASHBOARD_VIEWERS: [],
 
-  /** Business days allowed before a training is shown as overdue. */
-  TRAINING_WINDOW_BUSINESS_DAYS: 15,
+  /** Calendar days (weekends included) before a training is shown as overdue. */
+  TRAINING_WINDOW_DAYS: 15,
 
-  /** Minimum quiz score (percent) that counts as completed. */
-  PASS_PERCENT: 80,
+  /** Quiz score (percent) that counts as completed. Retakes are unlimited. */
+  PASS_PERCENT: 100,
 
   /** Choices offered to the admin for "how many questions?". */
   QUESTION_COUNT_OPTIONS: [3, 5, 8, 10, 12, 15],
@@ -50,12 +50,10 @@ var CONFIG = {
   CLAUDE_EFFORT: 'medium',
 
   /**
-   * Fallback for staff emails when the Directory sheet has none: pattern built
-   * from the Employee Register name. Suggestions are marked "Unverified" and
-   * must be confirmed in the Directory sheet before they are trusted.
-   * Placeholders: {first} {last} {firstInitial} {lastInitial}. Leave '' to disable.
+   * Staff emails are always [first name][first initial of last name]@EMAIL_DOMAIN,
+   * built from the Employee Register "Full Name".
    */
-  EMAIL_PATTERN: '',
+  EMAIL_DOMAIN: 'trexorobotics.com',
 
   /** Name of the tracker spreadsheet created by setup(). */
   TRACKER_NAME: 'QMS Training Quiz Tracker'

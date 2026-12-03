@@ -15,9 +15,10 @@ function createForm(key) {
     .setDescription(
       'Training check for ' + rev['Document ID'] + ' ' + (rev.Title || '') + ', Rev ' + rev['New Rev'] + ' (' + rev.DCR + ').\n\n' +
       'Read the new revision first: ' + fileUrl(rev['New File ID']) + '\n\n' +
-      'Pass mark: ' + cfg('PASS_PERCENT') + '%. You can retake the quiz if needed. ' +
+      'Pass mark: ' + cfg('PASS_PERCENT') + '%. Retake the quiz as many times as you need to pass – every attempt is recorded. ' +
       'This supplements, and does not replace, the read-and-understand training record.')
-    .setAllowResponseEdits(false)
+    .setAllowResponseEdits(false)      // each submission is a separate, logged attempt
+    .setLimitOneResponsePerUser(false) // unlimited retakes
     .setShowLinkToRespondAgain(true)
     .setPublishingSummary(false)
     .setConfirmationMessage('Thank you. Your result is recorded for QMS training.');

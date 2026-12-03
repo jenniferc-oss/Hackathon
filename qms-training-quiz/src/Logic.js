@@ -139,11 +139,21 @@ function parseDcrChangeTable(rows) {
   return out;
 }
 
-/** Rows from the DCR table that should get a training quiz. */
+/**
+ * Major revisions have no decimal ("3", "01"); minor revisions are
+ * [major].[minor] ("2.3"). Only major revisions get a training quiz.
+ */
+function isMajorRevision(rev) {
+  var raw = String(rev === null || rev === undefined ? '' : rev).trim();
+  var n = normalizeRev(raw);
+  return n !== '' && !/^(?:rev\.?\s*)?\d+\.\d+/i.test(raw);
+}
+
+/** Rows from the DCR table that should get a training quiz: major revisions of procedures / WIs. */
 function selectTrainableChanges(changes, patterns) {
   return (changes || []).filter(function (c) {
     if (/obsolet/i.test(c.changeType)) return false;
-    if (!normalizeRev(c.newRev)) return false;
+    if (!isMajorRevision(c.newRev)) return false;
     return isTrainableDocId(c.docId, patterns);
   });
 }
@@ -253,7 +263,7 @@ function suggestQuestionCount(stats, isInitialRelease) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Business days                                                       */
+/* Due dates and status                                                */
 /* ------------------------------------------------------------------ */
 
 function ymd(date) {
@@ -263,56 +273,44 @@ function ymd(date) {
   return y + '-' + m + '-' + d;
 }
 
-function isBusinessDay(date, holidaySet) {
-  var day = date.getDay();
-  if (day === 0 || day === 6) return false;
-  return !(holidaySet && holidaySet[ymd(date)]);
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** Adds n business days (Mon–Fri, excluding holidays) to start. */
-function addBusinessDays(start, n, holidays) {
-  var set = toHolidaySet(holidays);
-  var d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  var added = 0;
-  while (added < n) {
-    d.setDate(d.getDate() + 1);
-    if (isBusinessDay(d, set)) added++;
-  }
+/** start + n calendar days (weekends and holidays count). */
+function addDays(start, n) {
+  var d = startOfDay(start);
+  d.setDate(d.getDate() + n);
   return d;
 }
 
-/** Business days elapsed after start up to and including end (0 if same day). */
-function businessDaysBetween(start, end, holidays) {
-  var set = toHolidaySet(holidays);
-  var d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  var e = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  var count = 0;
-  while (d < e) {
-    d.setDate(d.getDate() + 1);
-    if (isBusinessDay(d, set)) count++;
-  }
-  return count;
+/** Whole calendar days from a to b (negative if b is before a). */
+function daysBetween(a, b) {
+  return Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
 }
 
-function toHolidaySet(holidays) {
-  var set = {};
-  (holidays || []).forEach(function (h) {
-    var key = h instanceof Date ? ymd(h) : String(h).slice(0, 10);
-    if (key) set[key] = true;
-  });
-  return set;
-}
+/** Statuses an administrator can set by hand for exceptions. */
+var STATUS_OVERRIDES = ['Completed (manual)', 'Exempt', 'Extended', 'In progress', 'Overdue'];
 
 /**
  * Training status for one assignment.
- * Overdue = not passed and more than `windowDays` business days since sent.
+ *   a = {sentAt, dueDate, attempts, passed, override}
+ * An admin override wins. "Extended" keeps the automatic rules but against the
+ * (admin-edited) due date, and shows as Extended while not yet late.
+ * Overdue = not passed and today is after the due date.
  */
-function assignmentStatus(a, now, windowDays, holidays) {
+function assignmentStatus(a, now) {
+  if (a.override && a.override !== 'Extended') return a.override;
   if (a.passed) return 'Completed';
   if (!a.sentAt) return 'Not sent';
-  var elapsed = businessDaysBetween(a.sentAt, now, holidays);
-  if (elapsed > windowDays) return 'Overdue';
-  return a.attempts > 0 ? 'In progress (below pass mark)' : 'In progress';
+  if (a.dueDate && daysBetween(a.dueDate, now) > 0) return 'Overdue';
+  if (a.override === 'Extended') return 'Extended';
+  return a.attempts > 0 ? 'In progress (not yet passed)' : 'In progress';
+}
+
+/** True for statuses that count as done on the dashboard. */
+function isClosedStatus(status) {
+  return status === 'Completed' || status === 'Completed (manual)' || status === 'Exempt';
 }
 
 /* ------------------------------------------------------------------ */
@@ -485,17 +483,15 @@ function parentProcedureId(docId) {
   return m ? m[1] : '';
 }
 
-/** Suggests an email from a name using a pattern such as "{first}{lastInitial}@example.com". */
-function emailFromPattern(fullName, pattern) {
-  if (!pattern) return '';
-  var parts = String(fullName || '').trim().toLowerCase().replace(/[^a-z\s-]/g, '').split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return '';
-  var first = parts[0], last = parts[parts.length - 1];
-  return pattern
-    .replace('{first}', first)
-    .replace('{last}', last)
-    .replace('{firstInitial}', first.charAt(0))
-    .replace('{lastInitial}', last.charAt(0));
+/**
+ * Staff email: [first name][first initial of last name]@domain, lower case,
+ * accents and punctuation removed. "Jane Q Doe" -> "janed@domain".
+ */
+function staffEmail(fullName, domain) {
+  var plain = String(fullName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  var parts = plain.split(/\s+/).map(function (p) { return p.replace(/[^a-z]/g, ''); }).filter(Boolean);
+  if (parts.length < 2 || !domain) return '';
+  return parts[0] + parts[parts.length - 1].charAt(0) + '@' + domain;
 }
 
 /* ------------------------------------------------------------------ */
@@ -555,14 +551,17 @@ if (typeof module !== 'undefined' && module.exports) {
     formatDiffForPrompt: formatDiffForPrompt,
     diffStats: diffStats,
     suggestQuestionCount: suggestQuestionCount,
-    addBusinessDays: addBusinessDays,
-    businessDaysBetween: businessDaysBetween,
+    isMajorRevision: isMajorRevision,
+    addDays: addDays,
+    daysBetween: daysBetween,
     assignmentStatus: assignmentStatus,
+    isClosedStatus: isClosedStatus,
+    STATUS_OVERRIDES: STATUS_OVERRIDES,
     tokenizeRoleCell: tokenizeRoleCell,
     resolveToken: resolveToken,
     resolveRecipients: resolveRecipients,
     parentProcedureId: parentProcedureId,
-    emailFromPattern: emailFromPattern,
+    staffEmail: staffEmail,
     validateQuestions: validateQuestions,
     isPassing: isPassing,
     ymd: ymd

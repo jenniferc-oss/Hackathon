@@ -20,6 +20,11 @@ test('isTrainableDocId keeps procedures and work instructions only', () => {
   assert.ok(!L.isTrainableDocId('QMS-PRD-099'));
 });
 
+test('isMajorRevision: no decimal = major', () => {
+  for (const r of ['1', '3', '01', 'Rev 2', '10']) assert.ok(L.isMajorRevision(r), r);
+  for (const r of ['1.1', '2.3', '01.2', '2.0', 'N/A', '']) assert.ok(!L.isMajorRevision(r), r);
+});
+
 test('normalizeRev and revFromTitle', () => {
   assert.equal(L.normalizeRev('01'), '1');
   assert.equal(L.normalizeRev('2.0'), '2');
@@ -54,6 +59,8 @@ test('parseDcrChangeTable reads the Section 1 table', () => {
   assert.equal(parsed[2].newRev, '3');
   const trainable = L.selectTrainableChanges(parsed);
   assert.deepEqual(trainable.map((c) => c.docId), ['QP-758-11-W', 'QP-758-09-W']);
+  const minor = L.selectTrainableChanges([{ ...parsed[2], newRev: '3.1' }, { ...parsed[2], newRev: '04' }]);
+  assert.deepEqual(minor.map((c) => c.newRev), ['04'], 'minor revisions get no quiz');
   assert.equal(L.parseDcrChangeTable([['Name', 'Title']]), null);
   assert.equal(L.dcrNumberFromName('DCR-26-166 QA Release updates'), 'DCR-26-166');
 });
@@ -73,19 +80,28 @@ test('diffParagraphs finds added and removed paragraphs', () => {
   assert.equal(L.suggestQuestionCount(stats, true), 10);
 });
 
-test('business days skip weekends and holidays', () => {
-  // Thu 2026-12-03 + 15 business days = Thu Dec 24; two holidays push it to Mon Dec 28
-  assert.equal(L.ymd(L.addBusinessDays(new Date(2026, 11, 3), 15, [])), '2026-12-24');
-  assert.equal(L.ymd(L.addBusinessDays(new Date(2026, 11, 3), 15, ['2026-12-21', '2026-12-25'])), '2026-12-28');
-  assert.equal(L.businessDaysBetween(new Date(2026, 11, 4), new Date(2026, 11, 7)), 1); // Fri -> Mon
+test('due date is 15 calendar days, weekends included', () => {
+  assert.equal(L.ymd(L.addDays(new Date(2026, 11, 3), 15)), '2026-12-18');
+  assert.equal(L.daysBetween(new Date(2026, 11, 4), new Date(2026, 11, 7)), 3); // Fri -> Mon
+  assert.equal(L.daysBetween(new Date(2026, 11, 7, 23, 0), new Date(2026, 11, 7, 1, 0)), 0);
 });
 
-test('assignmentStatus flags overdue after 15 business days', () => {
-  const sentAt = new Date(2026, 10, 2); // Mon Nov 2
-  assert.equal(L.assignmentStatus({ sentAt, attempts: 0, passed: false }, new Date(2026, 10, 23), 15, []), 'In progress');
-  assert.equal(L.assignmentStatus({ sentAt, attempts: 0, passed: false }, new Date(2026, 10, 24), 15, []), 'Overdue');
-  assert.equal(L.assignmentStatus({ sentAt, attempts: 1, passed: false }, new Date(2026, 10, 10), 15, []), 'In progress (below pass mark)');
-  assert.equal(L.assignmentStatus({ sentAt, attempts: 1, passed: true }, new Date(2027, 0, 1), 15, []), 'Completed');
+test('assignmentStatus: overdue the day after the due date; admin overrides win', () => {
+  const sentAt = new Date(2026, 10, 2);
+  const dueDate = L.addDays(sentAt, 15); // Nov 17
+  const base = { sentAt, dueDate, attempts: 0, passed: false, override: '' };
+  assert.equal(L.assignmentStatus(base, new Date(2026, 10, 17, 18)), 'In progress');
+  assert.equal(L.assignmentStatus(base, new Date(2026, 10, 18)), 'Overdue');
+  assert.equal(L.assignmentStatus({ ...base, attempts: 2 }, new Date(2026, 10, 10)), 'In progress (not yet passed)');
+  assert.equal(L.assignmentStatus({ ...base, attempts: 3, passed: true }, new Date(2027, 0, 1)), 'Completed');
+  assert.equal(L.assignmentStatus({ ...base, override: 'Exempt' }, new Date(2027, 0, 1)), 'Exempt');
+  assert.equal(L.assignmentStatus({ ...base, override: 'Completed (manual)' }, new Date(2027, 0, 1)), 'Completed (manual)');
+  // Extension: status follows the new due date
+  const ext = { ...base, override: 'Extended', dueDate: new Date(2026, 11, 1) };
+  assert.equal(L.assignmentStatus(ext, new Date(2026, 10, 25)), 'Extended');
+  assert.equal(L.assignmentStatus(ext, new Date(2026, 11, 2)), 'Overdue');
+  assert.equal(L.assignmentStatus({ ...ext, passed: true }, new Date(2026, 11, 2)), 'Completed');
+  assert.ok(L.isClosedStatus('Exempt') && L.isClosedStatus('Completed (manual)') && !L.isClosedStatus('Extended'));
 });
 
 const EMPLOYEES = [
@@ -143,10 +159,13 @@ test('team aliases and role titles resolve', () => {
 test('misc helpers', () => {
   assert.equal(L.parentProcedureId('QP-758-11-W'), 'QP-758');
   assert.equal(L.parentProcedureId('TPX-PWI-251'), '');
-  assert.equal(L.emailFromPattern('Jane Q Doe', '{first}{lastInitial}@example.com'), 'janed@example.com');
-  assert.equal(L.emailFromPattern('-', '{first}@x.com'), '');
-  assert.ok(L.isPassing(8, 10, 80));
-  assert.ok(!L.isPassing(7, 10, 80));
+  assert.equal(L.staffEmail('Jane Q Doe', 'example.com'), 'janed@example.com');
+  assert.equal(L.staffEmail('  José  Núñez ', 'example.com'), 'josen@example.com');
+  assert.equal(L.staffEmail("Mary-Ann O'Neil", 'example.com'), 'maryanno@example.com');
+  assert.equal(L.staffEmail('-', 'example.com'), '');
+  assert.equal(L.staffEmail('Prince', 'example.com'), '');
+  assert.ok(L.isPassing(10, 10, 100));
+  assert.ok(!L.isPassing(9, 10, 100));
 });
 
 test('validateQuestions enforces shape', () => {

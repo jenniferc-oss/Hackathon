@@ -1,6 +1,6 @@
 # QMS Training Quiz
 
-A Google Apps Script app for the Quality team. When a DCR folder lands in the **In Implementation** folder, it finds each new quality procedure or work instruction revision, asks an admin how many questions to write, uses Claude to write a quiz about **what changed since the last revision**, builds a Google Form, sends it to everyone who reviews, approves or needs training on that document, and tracks completion on a dashboard (overdue after 15 business days).
+A Google Apps Script app for the Quality team. When a DCR folder lands in the **In Implementation** folder, it finds each new **major** revision of a quality procedure or work instruction, asks an admin how many questions to write, uses Claude to write a quiz about **what changed since the last revision**, builds a Google Form, sends it to everyone who reviews, approves or needs training on that document, and tracks completion on a dashboard. A training is overdue 15 calendar days after it was sent, and admins can override a status with a comment for exceptions.
 
 It supplements the existing read-and-understand training. It does not replace the training record.
 
@@ -9,6 +9,7 @@ It supplements the existing read-and-understand training. It does not replace th
 ```
 In Implementation folder ──hourly scan──▶ DCR "(Implementation)" doc, Section 1 table
                                             │  keep: QM-###, QP-###, QP-###-##-W, xxx-?WI-###
+                                            │  major revisions only (3, 01 — not 2.1)
                                             │  skip: forms/templates/logs, obsoletions
                                             ▼
                     QMS folder: find "<Doc> Rev <new>" and "OBSOLETE-<Doc> Rev <old>"
@@ -33,7 +34,8 @@ In Implementation folder ──hourly scan──▶ DCR "(Implementation)" doc, 
 | Create the Google Form quiz | **admin** clicks "Approve & create" | `src/Forms.js` |
 | Work out recipients from the master list | automatic, **admin** confirms | `src/Recipients.js`, `src/Logic.js` |
 | Send emails, record assignments | **admin** clicks Send after seeing the exact text | `src/Distribute.js` |
-| Sync scores, dashboard, reminders | 2-hourly trigger; reminders are **admin**-triggered | `src/Distribute.js` |
+| Log every quiz attempt, roll up scores | 2-hourly trigger and dashboard refresh | `src/Distribute.js` |
+| Dashboard, status overrides and comments, reminders | **admin** | `src/Distribute.js`, web app |
 
 Nothing is emailed to staff until an admin has seen the recipient list and the email text and clicked Send. Every admin action goes to the **Audit Log** tab.
 
@@ -53,10 +55,9 @@ The app never writes to the master list or the QMS folders. It writes only to it
 ### Tracker spreadsheet tabs
 
 - **Revisions**: one row per DCR, document and new revision, with its status, question JSON and form links.
-- **Assignments**: one row per person per quiz, with sent date, due date (15 business days), attempts, best score and whether they passed.
-- **Directory**: Emp ID → email. The Employee Register has no email column, so this tab fills that gap (see setup step 5).
-- **Holidays**: dates excluded from business-day counts.
-- **Audit Log**: who generated, edited, created, sent, skipped or reminded, and when.
+- **Assignments**: one row per person per quiz, with sent date, due date (sent + 15 days), attempt count, best score, whether they passed, and any admin status override and comment.
+- **Attempts**: one row per form submission, with attempt number, timestamp, score and pass/fail. Rows are only ever added, never changed.
+- **Audit Log**: who generated, edited, created, sent, skipped, reminded or changed a status (old and new value plus the comment), and when.
 
 ### Recipients
 
@@ -67,16 +68,29 @@ For the document's row on the master list, the app combines **Reviewers**, **App
 - `except …` clauses (`Trexo Team except Finance`, `… except SCM-004, MFG-003`)
 - role titles (`Production Manager`) and department names
 
+Emails are always generated from the Employee Register name as `[first name][first initial of last name]@trexorobotics.com`, in lower case with accents and punctuation removed. For example, "Jane Q Doe" becomes `janed@…`. People added by hand on the send screen keep the email you type.
+
 Inactive people and vacant positions (name `-`) are skipped and listed. Anything the app can't match, such as `Importer` or `Distributor`, is shown to the admin to handle by hand. If a document isn't on the master list yet (a new initial release, for example), the app uses its parent procedure's row (`QP-758-11-W` → `QP-758`) and says so. People named only in the DCR's own "Training Required" column are listed but not pre-selected.
 
 Team name mappings are in `DEFAULT_TEAM_ALIASES` in `src/Logic.js`. Edit them if a team means something different from what is assumed there.
 
 ### Status rules (dashboard)
 
-- **Completed**: best score ≥ pass mark (default 80%)
-- **In progress**: sent, not yet passed, 15 or fewer business days since it was sent
-- **In progress (below pass mark)**: attempted but not passed, still within the window
-- **Overdue**: not passed and more than 15 business days since it was sent. Weekends and dates on the Holidays tab don't count.
+Only major revisions get a quiz. A major revision has no decimal (`3`, `01`). Minor revisions (`2.1`) are ignored, and so is `2.0`, because it is written as [major].[minor]. The quiz covers the changes from the DCR's "Old Rev" to the new revision.
+
+The pass mark is **100%**. Retakes are unlimited, and every submission is logged on the Attempts tab and shown under each person on the dashboard.
+
+- **Completed**: passed with 100% on any attempt
+- **In progress**: sent, no attempt yet, on or before the due date
+- **In progress (not yet passed)**: attempted but not yet at 100%, on or before the due date
+- **Overdue**: not passed and today is after the due date (sent date + 15 calendar days, weekends included)
+
+**Admin overrides.** Click **Edit** on any dashboard row to:
+- set **Completed (manual)**, **Exempt**, **Extended**, **In progress** or **Overdue**
+- change the due date
+- add a comment
+
+A comment is required whenever the status or due date is changed by hand. Comments show on the dashboard. Every change is written to the Audit Log with the old and new values. **Extended** uses the new due date and still turns Overdue if that date passes. Pick **Automatic** to go back to status from quiz results.
 
 ## Setup
 
@@ -103,17 +117,15 @@ clasp push
    If you're not using clasp, copy each file from `src/` into the editor and replace `appsscript.json` (Project Settings → "Show appsscript.json").
    Before `clasp push`, copy `config/LocalConfig.example.js` to `src/LocalConfig.js` and fill in the four folder and spreadsheet IDs from their Drive URLs. Or skip the file and add the IDs as Script Properties after step 1.
 2. **Enable the Drive API advanced service (v3).** The manifest does this. In the editor, check that Services lists **Drive**.
-3. **Run `setup()`** from the editor and approve the permissions prompt. It creates the tracker in the Training Forms folder, makes you the admin, fills the Directory tab and installs the hourly and 2-hourly triggers.
+3. **Run `setup()`** from the editor and approve the permissions prompt. It creates the tracker in the Training Forms folder, makes you the admin and installs the hourly and 2-hourly triggers.
 4. **Add the API key.** Go to Project Settings → Script properties → add `ANTHROPIC_API_KEY`.
-5. **Check the Directory tab.** Emails are matched by display name from the QMS folder's sharing list. Fill in any blanks, correct any wrong addresses, and set **Verified** to `Y`. Unverified addresses are flagged on the send screen.
-6. **Add holidays** to the Holidays tab, for example statutory holidays and the office shutdown.
-7. **Deploy the web app.** Go to Deploy → New deployment → Web app, set Execute as **Me** and Who has access **Anyone within your domain**. Share the URL with the Quality team.
-8. *(Optional)* Set more script properties:
+5. **Deploy the web app.** Go to Deploy → New deployment → Web app, set Execute as **Me** and Who has access **Anyone within your domain**. Share the URL with the Quality team.
+6. *(Optional)* Set more script properties:
    - `ADMIN_EMAILS`: comma-separated list of admins
    - `DASHBOARD_VIEWERS`: limits who can see the dashboard
-   - `PASS_PERCENT`
-   - `TRAINING_WINDOW_BUSINESS_DAYS`
-   - `EMAIL_PATTERN`: for example `{first}{lastInitial}@yourdomain.com`. Suggested addresses are always marked unverified.
+   - `PASS_PERCENT` (default 100)
+   - `TRAINING_WINDOW_DAYS` (default 15)
+   - `EMAIL_DOMAIN` (default `trexorobotics.com`)
 
 Emails go out from the account that deployed the web app, through MailApp. Workspace accounts can send 1,500 a day.
 
@@ -127,7 +139,7 @@ cd qms-training-quiz && npm test
 cd qms-training-quiz && npm run check
 ```
 
-`src/Logic.js` holds everything that doesn't need Google services: DCR table parsing, document ID rules, paragraph diff, business days, role-register resolution and question validation. It's unit-tested in Node. `npm run check` parses every Apps Script file and checks for duplicate global function names.
+`src/Logic.js` holds everything that doesn't need Google services: DCR table parsing, document ID rules, paragraph diff, due dates and status, email generation, role-register resolution and question validation. It's unit-tested in Node. `npm run check` parses every Apps Script file and checks for duplicate global function names.
 
 ## Data handling
 
