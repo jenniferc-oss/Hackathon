@@ -9,7 +9,9 @@ export default function Tools() {
           The Box Check app packs and checks each conference box by scanning its parts: packing (outgoing) and return check (incoming), with a flag for boxes that
           travel on a customs carnet.
         </p>
-        <p className="note">The prototype shows a screenshot of Box Check here. It isn’t included in this app yet because this repository is public and the screenshot shows device serial numbers.</p>
+        <p className="note">Screenshot of the Box Check app, for presentation. This is an image, not a working tool.</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/box-check.png" alt="Box Check app screenshot: packing view for box K630-002" style={{ display: "block", maxWidth: 420, width: "100%", border: "1px solid var(--line)", borderRadius: 10 }} />
       </div>
     </>
   );
