@@ -60,3 +60,6 @@ input[type=range]{width:100%}
 .roimap .sea{fill:light-dark(#eef4fb,#0f1824)}.roimap .land{fill:light-dark(#fff,#1b222c);stroke:light-dark(#c9d2dc,#2c3642)}
 .roimap .halo{stroke:var(--bg);paint-order:stroke}
 @media(max-width:600px){.roimap{height:320px}}
+.confmap .pin{cursor:pointer}.confmap .pin:focus-visible{outline:none}.confmap .pin:focus-visible>circle:first-of-type{stroke:var(--blue);stroke-width:3}
+.confmap .devlab{fill:var(--ink)}.confmap .devtxt{fill:var(--bg)}
+.tog{display:inline-flex;gap:6px;align-items:center;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:36px;cursor:pointer}

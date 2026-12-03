@@ -6,6 +6,7 @@ import { costOf } from "@/lib/domain/costs";
 import { confRegion, deviceClashes } from "@/lib/domain/logistics";
 import { fmtDate, money } from "@/lib/domain/format";
 import { AlertRow, Kpi, Pill } from "./ui";
+import { ConferenceMap } from "./conference-map";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,12 @@ export default async function Overview() {
         <Kpi n={money(open.reduce((s, l) => s + (l.value ?? 0), 0))} l="Open pipeline" />
         <Kpi n={money(booked.reduce((s, c) => s + costOf(c, d.expenses), 0))} l="Committed spend" />
       </div>
+      <h2>Where we’re going</h2>
+      <p className="sub" style={{ marginBottom: 10 }}>
+        Each conference shows the Trexo device in a ring coloured by status (green booked, blue planned, amber considering, grey done), with its number in date order;
+        dashed routes run from home base (Toronto area) to each upcoming event. Click a station to open its details, clearances and equipment.
+      </p>
+      <ConferenceMap conferences={d.conferences} devices={d.devices} today={today} />
       {clashes.length > 0 && (
         <p className="note warn">
           Device clash: {clashes.map((c) => `${c.device} is on ${c.a} and ${c.b}`).join("; ")}.

@@ -11,6 +11,7 @@ import { demoGrid, doubleBookings, slotTimes } from "@/lib/domain/demos";
 import { alerts } from "@/lib/domain/alerts";
 import { fmtDate, monthYear, money, pct, tLabel, times } from "@/lib/domain/format";
 import { SAMPLE } from "@/lib/data/sample";
+import { devicePins } from "@/lib/domain/places";
 import { DEFAULT_SETTINGS, type Conference } from "@/lib/domain/types";
 
 const conf = (o: Partial<Conference> = {}): Conference => ({ id: "c", short: "CSM", name: "CSM", start: "2027-02-04", end: "2027-02-06", city: "Philadelphia, PA", status: "Booked", lat: 39.9, lon: -75.1, ...o });
@@ -284,5 +285,21 @@ describe("format", () => {
     expect(pct(null)).toBe("—");
     expect(times(1.25)).toBe("1.3×");
     expect(monthYear("2027-02-28")).toBe("Feb 2027");
+  });
+});
+
+describe("overview map device labels", () => {
+  const evs = [conf({ id: "up", lat: 40, lon: -75, end: "2027-02-06" }), conf({ id: "past", lat: 1, lon: 1, end: "2026-01-01" })];
+  const dev = (id: string, type: "THEO" | "TRO" | "Booth", place?: string, bookedForId?: string) => ({ id, name: id, type, place, bookedForId });
+  it("puts booked devices at an upcoming event, others at their storage place, grouped", () => {
+    const pins = devicePins([dev("T1", "THEO", "Chicago, US", "up"), dev("T2", "THEO", "Chicago, US"), dev("T3", "THEO", "Chicago, US", "past"), dev("B1", "Booth")], evs, new Set(["THEO", "Booth"] as const), "2026-12-03");
+    expect(pins).toEqual([
+      { lat: 40, lon: -75, names: ["T1"] },
+      { lat: 41.88, lon: -87.63, names: ["T2", "T3"] },
+      { lat: 43.65, lon: -79.38, names: ["B1"] },
+    ]);
+  });
+  it("hides device types that are toggled off and skips unknown places", () => {
+    expect(devicePins([dev("R1", "TRO", "London, UK"), dev("T1", "THEO", "Nowhere")], evs, new Set(["THEO"] as const), "2026-12-03")).toEqual([]);
   });
 });
