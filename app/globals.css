@@ -52,3 +52,7 @@ pre.pack{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:1
 .banner{background:#ffb400;color:#111;font-weight:600;font-size:14px;padding:6px 12px;border-radius:8px;margin-bottom:14px}
 @media(max-width:860px){.app{grid-template-columns:1fr}nav.rail{position:sticky;height:auto;display:flex;overflow-x:auto;gap:4px;padding:8px;z-index:5;border-right:0;border-bottom:1px solid var(--line)}nav.rail a{flex:none}.brand,.mode,.grp{display:none}.grid2{grid-template-columns:1fr}}
 @media(max-width:600px){table{font-size:13px}}
+.seg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg a{padding:6px 14px;font-weight:600;font-size:14px;text-decoration:none;color:var(--ink);min-height:36px;display:inline-flex;align-items:center}.seg a.on{background:var(--ink);color:var(--bg)}
+.hbar{display:grid;grid-template-columns:130px minmax(0,1fr) 150px;gap:8px;align-items:center;font-size:14px;margin:4px 0}.hbar .t{height:10px;border-radius:3px;min-width:2px}.hbar .n{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%}
+@media(max-width:600px){.hbar{grid-template-columns:90px minmax(0,1fr) 110px}}

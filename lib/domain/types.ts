@@ -47,6 +47,8 @@ export interface Conference {
   badgeScans?: number;
   kind?: EventKind;
   region?: Region;
+  /** Overrides the country inferred from the city (used for ROI by country). */
+  country?: string;
 }
 
 export interface Task {
@@ -69,8 +71,40 @@ export interface Lead {
   conferenceId?: string;
   stage: LeadStage;
   value?: number;
+  /** Actual sale amount once Won. ROI uses this, falling back to value. */
+  sale?: number;
+  /** Date the sale closed; ROI over time counts the sale from here (else the event end). */
+  closed?: ISODate;
   next?: ISODate;
   owner?: string;
+}
+
+export const EXPENSE_CATEGORIES = [
+  "Registration & booth fee",
+  "Flights",
+  "Hotels",
+  "Meals & per diem",
+  "Cabs & ground transport",
+  "Shipping & freight",
+  "Printing & swag",
+  "Booth build, furniture & AV",
+  "Device & demo costs",
+  "Other",
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export const EXPENSE_STATUS = ["Estimate", "Booked", "Paid"] as const;
+
+/** One itemised cost line for an event. Once an event has any line, only lines count toward its cost. */
+export interface Expense {
+  id: string;
+  conferenceId: string;
+  category: ExpenseCategory;
+  description?: string;
+  people?: number;
+  units?: number;
+  unitCost?: number;
+  amount: number;
+  status: (typeof EXPENSE_STATUS)[number];
 }
 
 export interface Contact {
@@ -236,5 +270,6 @@ export interface Dataset {
   promoSends: PromoSend[];
   social: SocialPost[];
   orders: OrderReadiness[];
+  expenses: Expense[];
   settings: Settings;
 }

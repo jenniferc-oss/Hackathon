@@ -3,12 +3,13 @@ import { addDays, daysBetween } from "@/lib/domain/dates";
 import { offsetDate, orderProgress, promoSchedule, tMinus, taskTemplateFor } from "@/lib/domain/schedule";
 import { boothKit, confRegion, destinationChecklist, deviceAllowed, deviceClashes, isInternational } from "@/lib/domain/logistics";
 import { assembleClaimsPack } from "@/lib/domain/claims";
-import { impact } from "@/lib/domain/impact";
+import { impact, impactByCountry, roiAsOf, roiMonths } from "@/lib/domain/impact";
+import { COST_GROUPS, costOf, countryOf, groupSum, lineAmount, tripBudget } from "@/lib/domain/costs";
 import { tasksByPerson } from "@/lib/domain/tasks";
 import { screenerVerdict, SCREENER_QUESTIONS } from "@/lib/domain/screener";
 import { demoGrid, doubleBookings, slotTimes } from "@/lib/domain/demos";
 import { alerts } from "@/lib/domain/alerts";
-import { fmtDate, money, tLabel } from "@/lib/domain/format";
+import { fmtDate, monthYear, money, pct, tLabel, times } from "@/lib/domain/format";
 import { SAMPLE } from "@/lib/data/sample";
 import { DEFAULT_SETTINGS, type Conference } from "@/lib/domain/types";
 
@@ -139,19 +140,72 @@ describe("claims pack", () => {
 });
 
 describe("impact", () => {
-  it("adds costs and weights the pipeline at 25%", () => {
-    const c = conf({ costRegistration: 1000, costBooth: 3000 });
-    const r = impact(c, [
-      { id: "1", name: "x", type: "", conferenceId: "c", stage: "Won", value: 2000 },
-      { id: "2", name: "y", type: "", conferenceId: "c", stage: "Proposal", value: 4000 },
-      { id: "3", name: "z", type: "", conferenceId: "c", stage: "Lost", value: 9999 },
-    ], [{ id: "b", ref: "D", conferenceId: "c", date: "", time: "", station: 1, status: "No-show" }], []);
-    expect(r).toMatchObject({ cost: 4000, leads: 3, won: 2000, pipeline: 4000, demos: 0 });
-    expect(r.weightedReturn).toBeCloseTo(0.75);
-    expect(r.costPerLead).toBeCloseTo(4000 / 3);
+  const leads = [
+    { id: "1", name: "x", type: "", conferenceId: "c", stage: "Won" as const, value: 2000, sale: 2500 },
+    { id: "2", name: "y", type: "", conferenceId: "c", stage: "Proposal" as const, value: 4000 },
+    { id: "3", name: "z", type: "", conferenceId: "c", stage: "Lost" as const, value: 9999 },
+    { id: "4", name: "w", type: "", conferenceId: "c", stage: "Won" as const, value: 1500 },
+  ];
+  const noShow = [{ id: "b", ref: "D", conferenceId: "c", date: "", time: "", station: 1, status: "No-show" as const }];
+  it("uses the sale amount, falls back to value, and leaves pipeline out of ROI", () => {
+    const r = impact(conf({ costRegistration: 1000, costBooth: 3000, badgeScans: 200 }), { leads, bookings: noShow, contacts: [], expenses: [] });
+    expect(r).toMatchObject({ cost: 4000, leads: 4, salesWon: 2, won: 4000, pipeline: 4000, demos: 0, scans: 200 });
+    expect(r.roi).toBeCloseTo(1);
+    expect(r.conversion).toBeCloseTo(0.5);
+    expect(r.costPerSale).toBe(2000);
+    expect(r.weightedReturn).toBeCloseTo(1.25);
   });
-  it("returns null ratios when there is no cost or no lead", () => {
-    expect(impact(conf(), [], [], [])).toMatchObject({ costPerLead: null, weightedReturn: null });
+  it("returns null ratios when there is no cost, lead or sale", () => {
+    expect(impact(conf(), { leads: [], bookings: [], contacts: [], expenses: [] })).toMatchObject({ roi: null, conversion: null, costPerSale: null, costPerLead: null });
+  });
+  it("lets itemised expenses replace the event-record cost", () => {
+    const c = conf({ costBooth: 9999 });
+    expect(costOf(c, [])).toBe(9999);
+    const ex = [{ id: "e", conferenceId: "c", category: "Flights" as const, amount: 1200, status: "Estimate" as const }];
+    expect(costOf(c, ex)).toBe(1200);
+    expect(groupSum(c, ex, COST_GROUPS[0][1])).toBe(1200);
+    expect(groupSum(c, ex, COST_GROUPS[1][1])).toBe(0);
+  });
+  it("groups by country, best ROI first", () => {
+    const us = conf({ id: "us", costBooth: 1000 });
+    const gr = conf({ id: "gr", city: "Athens, Greece", lat: 37.98, lon: 23.73, costBooth: 1000 });
+    const ls = [{ id: "1", name: "", type: "", conferenceId: "gr", stage: "Won" as const, value: 3000 }, { id: "2", name: "", type: "", conferenceId: "us", stage: "Won" as const, value: 500 }];
+    const rows = impactByCountry([us, gr], { leads: ls, bookings: [], contacts: [], expenses: [] });
+    expect(rows.map((r) => [r.country, r.roi])).toEqual([["Greece", 3], ["USA", 0.5]]);
+  });
+  it("counts ROI over time from event start and sale close", () => {
+    const c = conf({ id: "c", costBooth: 1000 });
+    const ls = [{ id: "1", name: "", type: "", conferenceId: "c", stage: "Won" as const, value: 3000, closed: "2027-05-10" }];
+    const inp = { leads: ls, bookings: [], contacts: [], expenses: [] };
+    expect(roiAsOf([c], inp, "2027-01-31")).toEqual([]);
+    expect(roiAsOf([c], inp, "2027-02-28")).toEqual([{ country: "USA", cost: 1000, won: 0, salesWon: 0, roi: 0 }]);
+    expect(roiAsOf([c], inp, "2027-05-31")[0].roi).toBe(3);
+    expect(roiMonths([c], "2026-12-03")).toEqual(["2027-02-28"]);
+    expect(roiMonths([conf({ start: "2026-11-15", end: "2027-01-02" })], "2026-12-03")).toEqual(["2026-11-30", "2026-12-31", "2027-01-31"]);
+  });
+});
+
+describe("costs", () => {
+  it("derives the country from the region and city", () => {
+    expect(countryOf(conf())).toBe("USA");
+    expect(countryOf(conf({ city: "Galway, Ireland" }))).toBe("Ireland");
+    expect(countryOf(conf({ city: "Halifax, NS" }))).toBe("Canada");
+    expect(countryOf(conf({ city: "Tokyo", name: "" }))).toBe("Not set");
+    expect(countryOf(conf({ country: "Japan" }))).toBe("Japan");
+  });
+  it("computes a line from people × units × unit cost unless an amount is given", () => {
+    expect(lineAmount({ people: 3, units: 4, unitCost: 100 })).toBe(1200);
+    expect(lineAmount({ units: 2, unitCost: 50 })).toBe(100);
+    expect(lineAmount({ people: 3, units: 4, unitCost: 100, amount: 999 })).toBe(999);
+  });
+  it("builds trip budget lines and drops empty ones", () => {
+    const L = tripBudget({ people: 3, nights: 4, days: 3, flight: 700, hotel: 250, rooms: 0.5, meals: 80, cab: 60, transfers: 0 });
+    expect(L.map((l) => [l.category, l.amount])).toEqual([["Flights", 2100], ["Hotels", 1500], ["Meals & per diem", 720], ["Cabs & ground transport", 180]]);
+    expect(tripBudget({ people: 0, nights: 0, days: 0, flight: 0, hotel: 0, rooms: 1, meals: 0, cab: 0, transfers: 0 })).toEqual([]);
+  });
+  it("sample APTA CSM lines add up to the event-record total", () => {
+    const c = SAMPLE.conferences.find((x) => x.id === "csm27")!;
+    expect(costOf(c, SAMPLE.expenses)).toBe(costOf(c, []));
   });
 });
 
@@ -225,5 +279,9 @@ describe("format", () => {
     expect(money(1234567.4)).toBe("$1,234,567");
     expect(tLabel(-3)).toBe("T-3");
     expect(tLabel(2)).toBe("T+2");
+    expect(pct(0.256)).toBe("26%");
+    expect(pct(null)).toBe("—");
+    expect(times(1.25)).toBe("1.3×");
+    expect(monthYear("2027-02-28")).toBe("Feb 2027");
   });
 });

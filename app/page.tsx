@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDataset } from "@/lib/data";
 import { alerts } from "@/lib/domain/alerts";
 import { todayIn } from "@/lib/domain/dates";
-import { conferenceCost } from "@/lib/domain/impact";
+import { costOf } from "@/lib/domain/costs";
 import { confRegion, deviceClashes } from "@/lib/domain/logistics";
 import { fmtDate, money } from "@/lib/domain/format";
 import { AlertRow, Kpi, Pill } from "./ui";
@@ -27,7 +27,7 @@ export default async function Overview() {
         <Kpi n={booked.length} l="Booked" />
         <Kpi n={due.filter((a) => a.late).length} l="Overdue items" />
         <Kpi n={money(open.reduce((s, l) => s + (l.value ?? 0), 0))} l="Open pipeline" />
-        <Kpi n={money(booked.reduce((s, c) => s + conferenceCost(c), 0))} l="Committed spend" />
+        <Kpi n={money(booked.reduce((s, c) => s + costOf(c, d.expenses), 0))} l="Committed spend" />
       </div>
       {clashes.length > 0 && (
         <p className="note warn">

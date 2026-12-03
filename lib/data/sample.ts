@@ -5,7 +5,7 @@ import { boothKit } from "../domain/logistics";
 import { taskTemplateFor } from "../domain/schedule";
 import { PROMO_SCHEDULE } from "../domain/templates";
 import { addDays } from "../domain/dates";
-import { DEFAULT_SETTINGS, type Conference, type Dataset, type DemoBooking, type SocialPost } from "../domain/types";
+import { DEFAULT_SETTINGS, type Conference, type Dataset, type DemoBooking, type Expense, type SocialPost } from "../domain/types";
 
 const C = (c: Omit<Conference, "kind">): Conference => ({ kind: "Conference", ...c });
 
@@ -23,6 +23,22 @@ export const SAMPLE_CONFERENCES: Conference[] = [
 ];
 
 const conf = (id: string) => SAMPLE_CONFERENCES.find((c) => c.id === id)!;
+
+// Itemised costs for APTA CSM only, so the Costs view has something to show. They add up to the
+// same $32,000 entered on the event record, split into the prototype's categories. Made-up figures.
+const E = (n: number, category: Expense["category"], description: string, amount: number, status: Expense["status"], people?: number, units?: number, unitCost?: number): Expense =>
+  ({ id: `exp-csm27-${n}`, conferenceId: "csm27", category, description, amount, status, people, units, unitCost });
+export const SAMPLE_EXPENSES: Expense[] = [
+  E(1, "Registration & booth fee", "Exhibitor registration", 2900, "Paid"),
+  E(2, "Registration & booth fee", "10×10 booth space", 9500, "Paid"),
+  E(3, "Booth build, furniture & AV", "Furniture, carpet, power and lead retrieval", 4500, "Booked"),
+  E(4, "Flights", "Return flights YYZ–PHL × 4", 3200, "Booked", 4, 1, 800),
+  E(5, "Hotels", "4 room(s) × 4 nights", 4480, "Booked", 4, 4, 280),
+  E(6, "Meals & per diem", "Meals for 4 × 4 days", 1520, "Estimate", 4, 4, 95),
+  E(7, "Cabs & ground transport", "Cabs and airport transfers", 600, "Estimate"),
+  E(8, "Shipping & freight", "Booth kit and demo device, both ways", 3200, "Estimate"),
+  E(9, "Printing & swag", "Brochures, one-pagers, banner, QR cards", 2100, "Estimate"),
+];
 
 function buildSample(): Dataset {
   const team = DEFAULT_SETTINGS.team;
@@ -141,6 +157,7 @@ function buildSample(): Dataset {
       { id: "ord-iberia", leadId: "lead-iberia", path: "Distributor", completed: ["NDA signed", "Territory & reimbursement assessment"], owner: "Sam" },
       { id: "ord-f0177", leadId: "lead-f0177", path: "Family via clinic", completed: [], owner: "Jordan" },
     ],
+    expenses: SAMPLE_EXPENSES,
     settings: DEFAULT_SETTINGS,
   };
 }

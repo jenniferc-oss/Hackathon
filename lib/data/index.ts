@@ -32,7 +32,8 @@ async function fromAirtable(): Promise<Dataset> {
   const promoSends = (await listAll("promoSends")).map(M.toPromoSend);
   const social = (await listAll("social")).map(M.toSocialPost);
   const orders = (await listAll("orders")).map(M.toOrder);
-  return { conferences, tasks, leads, contacts, devices, shipments, printOrders, bookings, clearances, claims, literature, promoSends, social, orders, settings: DEFAULT_SETTINGS };
+  // No expense, country or sale columns in the base yet: costs come from the event record.
+  return { expenses: [], conferences, tasks, leads, contacts, devices, shipments, printOrders, bookings, clearances, claims, literature, promoSends, social, orders, settings: DEFAULT_SETTINGS };
 }
 
 /** The whole dataset for one request. Conferences come back sorted by start date. */

@@ -21,7 +21,7 @@ export default async function ConferencePage({ params }: { params: Promise<{ id:
   const devHere = d.devices.filter((x) => x.bookedForId === c.id);
   const sent = new Set(d.promoSends.filter((p) => p.conferenceId === c.id && p.sent).map((p) => p.offset));
   const promo = promoSchedule(c, sent, today);
-  const im = impact(c, d.leads, d.bookings, d.contacts);
+  const im = impact(c, d);
   const checklist = destinationChecklist(c, d.clearances, devHere.map((x) => x.name), d.settings);
   const kit = boothKit(c, d.settings);
   const write = writesEnabled();
@@ -36,9 +36,10 @@ export default async function ConferencePage({ params }: { params: Promise<{ id:
         {isInternational(c) ? " · international" : ""} {c.booth ? `· booth ${c.booth}` : ""} <Pill s={c.status} />
       </p>
       <div className="kpis">
-        <Kpi n={money(im.cost)} l="Cost" />
+        <Kpi n={<Link href={`/impact?view=costs&c=${c.id}`} style={{ color: "inherit" }}>{money(im.cost)}</Link>} l="Total cost" />
         <Kpi n={im.leads} l="Leads" />
-        <Kpi n={money(im.pipeline)} l="Open pipeline" />
+        <Kpi n={im.salesWon} l={`Sales won · ${money(im.won)}`} />
+        <Kpi n={im.roi == null ? "—" : `${im.roi.toFixed(1)}×`} l="Return on spend" />
         <Kpi n={im.demos} l="Demos booked" />
       </div>
 

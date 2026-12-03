@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getDataset } from "@/lib/data";
-import { conferenceCost } from "@/lib/domain/impact";
+import { costOf, countryOf } from "@/lib/domain/costs";
 import { confRegion } from "@/lib/domain/logistics";
 import { fmtDateYear, money } from "@/lib/domain/format";
 import { Pill } from "../ui";
@@ -16,7 +16,7 @@ export default async function Conferences() {
       <div className="scroll">
         <table>
           <thead>
-            <tr><th>Event</th><th>Dates</th><th>City</th><th>Region</th><th>Status</th><th className="n">Cost</th></tr>
+            <tr><th>Event</th><th>Dates</th><th>City</th><th>Country · region</th><th>Status</th><th className="n">Cost</th></tr>
           </thead>
           <tbody>
             {d.conferences.map((c) => (
@@ -24,9 +24,9 @@ export default async function Conferences() {
                 <td><Link href={`/conferences/${c.id}`}>{c.short}</Link><br /><small style={{ color: "var(--mut)" }}>{c.name}</small></td>
                 <td>{fmtDateYear(c.start)}</td>
                 <td>{c.city}{c.venue ? ` · ${c.venue}` : ""}</td>
-                <td>{confRegion(c)}</td>
+                <td>{countryOf(c)}<br /><small style={{ color: "var(--mut)" }}>{confRegion(c)}</small></td>
                 <td><Pill s={c.status} /></td>
-                <td className="n">{conferenceCost(c) ? money(conferenceCost(c)) : "—"}</td>
+                <td className="n">{costOf(c, d.expenses) ? <Link href={`/impact?view=costs&c=${c.id}`}>{money(costOf(c, d.expenses))}</Link> : "—"}</td>
               </tr>
             ))}
           </tbody>
