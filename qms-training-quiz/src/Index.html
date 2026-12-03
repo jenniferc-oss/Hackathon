@@ -121,7 +121,7 @@
 <div id="toast"></div>
 
 <script>
-var state = null, dash = null, recipientsByKey = {}, mailByKey = {};
+var state = null, dash = null, recipientsByKey = {}, mailByKey = {}, copyByKey = {}, qSeq = 0;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function toast(msg, ms) { var t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, ms || 4000); }
@@ -176,13 +176,15 @@ function renderRevision(r) {
       '<button class="btn primary" onclick="setFiles(\'' + esc(r.key) + '\', this)">Use these files</button>' +
       '<button class="btn danger" onclick="skip(\'' + esc(r.key) + '\', this)">Skip</button></div>';
   } else if (/awaiting/i.test(r.status)) {
-    h += countPicker(r, 'Generate questions');
+    h += countPicker(r);
   } else if (/drafted/i.test(r.status)) {
-    h += renderQuestions(r) +
+    h += (r.questions && r.questions.length ? '' : '<div class="note warn">No questions yet. Use “Add question” to write them.</div>') +
+      renderQuestions(r) +
       '<div class="row" style="margin-top:10px">' +
+      '<button class="btn" onclick="addQuestion(\'' + esc(r.key) + '\')">+ Add question</button>' +
       '<button class="btn" onclick="saveQs(\'' + esc(r.key) + '\', this)">Save edits</button>' +
       '<button class="btn primary" onclick="makeForm(\'' + esc(r.key) + '\', this)">Approve &amp; create Google Form</button></div>' +
-      '<details style="margin-top:10px"><summary class="meta">Regenerate with a different number of questions</summary>' + countPicker(r, 'Regenerate') + '</details>';
+      '<details style="margin-top:10px"' + (copyByKey[r.key] ? ' open' : '') + '><summary class="meta">Start over with new questions from Claude</summary>' + countPicker(r) + '</details>';
   } else if (/form created/i.test(r.status)) {
     h += '<div class="note ok">Form ready: <a target="_blank" href="' + esc(r.formUrl) + '">preview as a reader</a> · <a target="_blank" href="' + esc(r.formEditUrl) + '">edit</a></div>' +
       '<div id="rcp-' + esc(r.key) + '">' + (recipientsByKey[r.key] ? renderRecipients(r.key) :
@@ -191,30 +193,69 @@ function renderRevision(r) {
   return h + '</div>';
 }
 
-function countPicker(r, label) {
+function countPicker(r) {
+  var k = esc(r.key);
   var opts = state.countOptions.slice();
   if (opts.indexOf(r.suggested) < 0) opts.push(r.suggested);
   opts.sort(function (a, b) { return a - b; });
-  return '<div class="row" style="margin-top:8px"><label>How many questions? <select id="cnt-' + esc(r.key) + '">' +
+  var api = state.apiConnected;
+  return '<div class="row" style="margin-top:8px"><label>How many questions? <select id="cnt-' + k + '">' +
     opts.map(function (n) { return '<option value="' + n + '"' + (n === (r.count || r.suggested) ? ' selected' : '') + '>' + n + (n === r.suggested ? ' (suggested)' : '') + '</option>'; }).join('') +
-    '</select></label><button class="btn primary" onclick="gen(\'' + esc(r.key) + '\', this)">' + label + '</button>' +
-    (/awaiting/i.test(r.status) ? '<button class="btn danger" onclick="skip(\'' + esc(r.key) + '\', this)">No quiz needed</button>' : '') + '</div>';
+    '</select></label></div>' +
+    '<div class="row" style="margin-top:8px">' +
+    '<button class="btn primary" onclick="copyPrompt(\'' + k + '\', this)" title="Free: paste the prompt into your Claude chat, then paste the reply back here">Copy prompt for Claude chat</button>' +
+    (/awaiting/i.test(r.status) ? '<button class="btn" onclick="manual(\'' + k + '\', this)">Write questions myself</button>' : '') +
+    '<button class="btn" onclick="gen(\'' + k + '\', this)"' + (api ? '' : ' disabled title="Add the ANTHROPIC_API_KEY script property to enable"') + '>' +
+    'Generate with Claude API' + (api ? '' : ' (not connected)') + '</button>' +
+    (/awaiting/i.test(r.status) ? '<button class="btn danger" onclick="skip(\'' + k + '\', this)">No quiz needed</button>' : '') + '</div>' +
+    '<div id="cp-' + k + '">' + (copyByKey[r.key] ? renderCopyPanel(r.key) : '') + '</div>';
+}
+
+function renderCopyPanel(key) {
+  var c = copyByKey[key], k = esc(key);
+  return '<div class="summary" style="margin-top:10px">' +
+    '<strong>Step 1.</strong> Copy this prompt (' + c.count + ' questions) and paste it into a new chat in ' +
+    '<a href="https://claude.ai/new" target="_blank">Claude</a>.' +
+    '<textarea id="pt-' + k + '" rows="5" readonly style="margin:6px 0">' + esc(c.prompt) + '</textarea>' +
+    '<button class="btn" onclick="copyText(\'pt-' + k + '\')">Copy to clipboard</button>' +
+    '<div style="margin-top:12px"><strong>Step 2.</strong> Paste Claude’s whole reply here:</div>' +
+    '<textarea id="rp-' + k + '" rows="6" style="margin:6px 0" placeholder="{ &quot;questions&quot;: [ … ] }"></textarea>' +
+    '<button class="btn primary" onclick="importReply(\'' + k + '\', this)">Import questions</button>' +
+    '<p class="meta">Only the procedure text goes into the prompt. Never paste anything containing patient information.</p></div>';
+}
+
+function copyText(id) {
+  var el = document.getElementById(id);
+  el.focus(); el.select();
+  var done = function () { toast('Copied – now paste it into Claude'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(el.value).then(done, function () { document.execCommand('copy'); done(); });
+  } else { document.execCommand('copy'); done(); }
+}
+
+function questionBlock(q, i) {
+  var name = 'c-' + (qSeq++);
+  var opts = q.options && q.options.length ? q.options : ['', '', '', ''];
+  return '<div class="q">' +
+    '<label class="meta">Question ' + (i + 1) + (q.sourceSection ? ' · ' + esc(q.sourceSection) : '') + '</label>' +
+    '<textarea rows="2" class="qt" placeholder="Question">' + esc(q.question) + '</textarea>' +
+    opts.map(function (o, j) {
+      return '<div class="opt"><input type="radio" name="' + name + '" value="' + j + '"' + (j === q.correctIndex ? ' checked' : '') + ' title="Mark as the correct answer">' +
+        '<input type="text" class="qo" value="' + esc(o) + '" placeholder="Option ' + (j + 1) + '"></div>';
+    }).join('') +
+    '<input type="text" class="qe" style="width:100%;margin-top:4px" placeholder="Explanation shown after submitting (optional)" value="' + esc(q.explanation) + '">' +
+    '<input type="text" class="qs" style="width:100%;margin-top:4px" placeholder="Section of the procedure (optional)" value="' + esc(q.sourceSection) + '">' +
+    '<button class="btn danger" style="margin-top:6px" onclick="this.parentNode.remove()">Remove question</button></div>';
 }
 
 function renderQuestions(r) {
-  return '<div id="qs-' + esc(r.key) + '">' + (r.questions || []).map(function (q, i) {
-    var name = 'c-' + r.key + '-' + i;
-    return '<div class="q" data-i="' + i + '">' +
-      '<label class="meta">Question ' + (i + 1) + (q.sourceSection ? ' · ' + esc(q.sourceSection) : '') + '</label>' +
-      '<textarea rows="2" class="qt">' + esc(q.question) + '</textarea>' +
-      q.options.map(function (o, j) {
-        return '<div class="opt"><input type="radio" name="' + esc(name) + '" value="' + j + '"' + (j === q.correctIndex ? ' checked' : '') + ' title="Correct answer">' +
-          '<input type="text" class="qo" value="' + esc(o) + '"></div>';
-      }).join('') +
-      '<input type="text" class="qe" style="width:100%;margin-top:4px" placeholder="Explanation shown after submitting" value="' + esc(q.explanation) + '">' +
-      '<input type="hidden" class="qs" value="' + esc(q.sourceSection) + '">' +
-      '<button class="btn danger" style="margin-top:6px" onclick="this.parentNode.remove()">Remove question</button></div>';
-  }).join('') + '</div>';
+  return '<div id="qs-' + esc(r.key) + '">' + (r.questions || []).map(questionBlock).join('') + '</div>';
+}
+
+function addQuestion(key) {
+  var box = document.getElementById('qs-' + key);
+  box.insertAdjacentHTML('beforeend', questionBlock({ question: '', options: [], correctIndex: -1, explanation: '', sourceSection: '' }, box.children.length));
+  box.lastElementChild.querySelector('.qt').focus();
 }
 
 function collectQuestions(key) {
@@ -247,7 +288,32 @@ function scanNow(btn) { call('scanNow', [], btn).then(function (s) { refreshStat
 function gen(key, btn) {
   var n = Number(document.getElementById('cnt-' + key).value);
   btn.textContent = 'Writing ' + n + ' questions…';
-  call('generateQuestions', [key, n], btn).then(function () { return call('getAppState'); }).then(refreshState);
+  call('generateQuestions', [key, n], btn).then(function () { delete copyByKey[key]; return call('getAppState'); }).then(refreshState);
+}
+function copyPrompt(key, btn) {
+  var n = Number(document.getElementById('cnt-' + key).value);
+  btn.textContent = 'Preparing prompt…';
+  call('getCopyPrompt', [key, n], btn).then(function (c) {
+    copyByKey[key] = c;
+    btn.textContent = 'Copy prompt for Claude chat';
+    document.getElementById('cp-' + key).innerHTML = renderCopyPanel(key);
+    copyText('pt-' + key);
+  });
+}
+function importReply(key, btn) {
+  var text = document.getElementById('rp-' + key).value;
+  if (!text.trim()) { toast('Paste Claude’s reply first'); return; }
+  call('importPastedQuestions', [key, text, copyByKey[key] && copyByKey[key].count], btn).then(function (qs) {
+    toast('Imported ' + qs.length + ' questions – review them below');
+    delete copyByKey[key];
+    return call('getAppState');
+  }).then(refreshState);
+}
+function manual(key, btn) {
+  call('startManualQuestions', [key], btn).then(function () { return call('getAppState'); }).then(function (s) {
+    refreshState(s);
+    addQuestion(key);
+  });
 }
 function saveQs(key, btn) { call('saveQuestions', [key, collectQuestions(key)], btn).then(function () { toast('Saved'); return call('getAppState'); }).then(refreshState); }
 function makeForm(key, btn) {

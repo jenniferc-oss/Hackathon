@@ -172,8 +172,9 @@ test('validateQuestions enforces shape', () => {
   const ok = L.validateQuestions({ questions: [{ question: 'Q?', options: ['a', 'b', 'c'], correctIndex: 1, explanation: 'e' }] }, 1);
   assert.equal(ok[0].correctIndex, 1);
   assert.throws(() => L.validateQuestions({ questions: [{ question: 'Q?', options: ['a', 'a'], correctIndex: 0 }] }), /duplicate/);
-  assert.throws(() => L.validateQuestions({ questions: [{ question: 'Q?', options: ['a', 'b'], correctIndex: 2 }] }), /correctIndex/);
+  assert.throws(() => L.validateQuestions({ questions: [{ question: 'Q?', options: ['a', 'b'], correctIndex: 2 }] }), /mark the correct answer/);
   assert.throws(() => L.validateQuestions({ questions: [] }, 3), /Expected 3/);
+  assert.throws(() => L.validateQuestions({ questions: [{ question: 'Q?', options: ['a', ''], correctIndex: 0 }] }), /empty option/);
 });
 
 test('previousMajorRev compares against the last major revision', () => {
@@ -183,4 +184,13 @@ test('previousMajorRev compares against the last major revision', () => {
   assert.deepEqual(L.previousMajorRev(['3', '2.1'], '3', '2.1'), { rev: '2', found: false }, 'Rev 2 missing on Drive');
   assert.deepEqual(L.previousMajorRev(['1'], '1', 'N/A'), { rev: '', found: false }, 'initial release');
   assert.deepEqual(L.previousMajorRev(['5', '3'], '5', '4'), { rev: '3', found: true }, 'uses what exists on Drive');
+});
+
+test('parsePastedQuestions accepts fenced, wrapped or bare replies', () => {
+  const q = { question: 'Q?', options: ['a', 'b', 'c', 'd'], correctIndex: 0, explanation: 'e', sourceSection: '1' };
+  assert.equal(L.parsePastedQuestions(JSON.stringify({ questions: [q] })).questions.length, 1);
+  assert.equal(L.parsePastedQuestions('Here you go:\n```json\n' + JSON.stringify({ questions: [q, q] }) + '\n```\nGood luck').questions.length, 2);
+  assert.equal(L.parsePastedQuestions('Sure! ' + JSON.stringify([q])).questions.length, 1);
+  assert.throws(() => L.parsePastedQuestions('no json here'), /No JSON/);
+  assert.throws(() => L.parsePastedQuestions('{"questions": [ {"question": }'), /not valid JSON/);
 });

@@ -1,8 +1,9 @@
 /**
- * Question generation with Claude. Apps Script has no Anthropic SDK, so this
- * calls the Messages API over HTTPS with UrlFetchApp.
- *
- * The API key is read from the ANTHROPIC_API_KEY script property.
+ * Three ways to draft quiz questions:
+ *   1. Copy prompt -> paste into a Claude chat -> paste the reply back (default, no API key)
+ *   2. Write the questions by hand in the editor
+ *   3. Generate through the Claude API – only when the ANTHROPIC_API_KEY script property is set.
+ *      Apps Script has no Anthropic SDK, so this calls the Messages API with UrlFetchApp.
  * Only the procedure text and DCR summary are sent – no personal data.
  */
 
@@ -94,15 +95,18 @@ function callClaude(system, userText, schema) {
   return JSON.parse(text);
 }
 
-/** Admin action: generate `count` questions for a detected revision. */
-function generateQuestions(key, count) {
-  var user = requireAdmin();
+/** True when the optional Claude API key has been added (enables the "Generate with API" button). */
+function apiConnected() {
+  return !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
+}
+
+/** Reads the revision files and builds the prompt that both the copy/paste and API paths use. */
+function prepareQuestionPrompt(key, count) {
   count = Number(count);
   if (!(count >= 1 && count <= 25)) throw new Error('Choose between 1 and 25 questions.');
   var rev = findRevision(key);
   if (!rev) throw new Error('Unknown revision ' + key);
   if (!rev['New File ID']) throw new Error('The new revision file has not been found yet.');
-
   var newText = fileText(rev['New File ID']);
   var hasOld = !!rev['Old File ID'];
   var diffText = '';
@@ -111,14 +115,68 @@ function generateQuestions(key, count) {
     diffText = formatDiffForPrompt(diff, 1);
     if (!diffText.trim()) throw new Error('No text differences were found between the two revisions. Check the Old/New File IDs.');
   }
+  return { rev: rev, count: count, userText: buildQuestionPrompt(rev, count, diffText, newText, hasOld) };
+}
 
-  var payload = callClaude(QUESTION_SYSTEM_PROMPT, buildQuestionPrompt(rev, count, diffText, newText, hasOld), QUESTION_SCHEMA);
-  if (payload && payload.questions && payload.questions.length > count) payload.questions = payload.questions.slice(0, count);
-  var questions = validateQuestions(payload, count);
-
-  updateRevision(key, { 'Question Count': count, 'Questions JSON': JSON.stringify(questions), Status: STATUS.DRAFTED });
-  audit('generated', key, { count: count, by: user });
+function storeDraft(key, questions, count, how) {
+  updateRevision(key, { 'Question Count': questions.length, 'Questions JSON': JSON.stringify(questions), Status: STATUS.DRAFTED });
+  audit('questions drafted', key, { count: questions.length, requested: count, method: how });
   return questions;
+}
+
+/**
+ * Option 1 (default, no API key): the full prompt for the admin to paste into
+ * a Claude chat. The reply is pasted back with importPastedQuestions().
+ */
+function getCopyPrompt(key, count) {
+  requireAdmin();
+  var p = prepareQuestionPrompt(key, count);
+  var example = JSON.stringify({ questions: [{
+    question: 'What must the QA reviewer now record on QP-758-02-F?',
+    options: ['…', '…', '…', '…'], correctIndex: 2,
+    explanation: 'One sentence on why this is correct.', sourceSection: 'Section 5.7.3'
+  }] }, null, 2);
+  var text = [
+    QUESTION_SYSTEM_PROMPT,
+    '',
+    p.userText,
+    '',
+    'Reply with ONLY a JSON object in exactly this format (no other text). correctIndex is 0-based.',
+    example
+  ].join('\n');
+  updateRevision(key, { 'Question Count': p.count });
+  audit('prompt copied', key, { count: p.count });
+  return { prompt: text, count: p.count, characters: text.length };
+}
+
+/** Option 1, second half: validate and store the reply pasted back from Claude. */
+function importPastedQuestions(key, pastedText, count) {
+  requireAdmin();
+  var payload = parsePastedQuestions(pastedText);
+  var questions = validateQuestions(payload);
+  if (!questions.length) throw new Error('The reply contained no questions.');
+  return storeDraft(key, questions, Number(count) || questions.length, 'pasted from Claude chat');
+}
+
+/** Option 2: write the quiz by hand – starts an empty draft in the question editor. */
+function startManualQuestions(key) {
+  requireAdmin();
+  var rev = findRevision(key);
+  if (!rev) throw new Error('Unknown revision ' + key);
+  var existing = rev['Questions JSON'] ? JSON.parse(rev['Questions JSON']) : [];
+  updateRevision(key, { 'Questions JSON': JSON.stringify(existing), Status: STATUS.DRAFTED });
+  audit('manual questions started', key, {});
+  return existing;
+}
+
+/** Option 3 (only when ANTHROPIC_API_KEY is set): generate directly through the Claude API. */
+function generateQuestions(key, count) {
+  requireAdmin();
+  if (!apiConnected()) throw new Error('The Claude API is not connected. Add the ANTHROPIC_API_KEY script property to use this option.');
+  var p = prepareQuestionPrompt(key, count);
+  var payload = callClaude(QUESTION_SYSTEM_PROMPT, p.userText, QUESTION_SCHEMA);
+  if (payload && payload.questions && payload.questions.length > p.count) payload.questions = payload.questions.slice(0, p.count);
+  return storeDraft(key, validateQuestions(payload, p.count), p.count, 'Claude API');
 }
 
 /** Admin action: save hand edits to the drafted questions. */

@@ -1,6 +1,6 @@
 # QMS Training Quiz
 
-A Google Apps Script app for the Quality team. When a DCR folder lands in the **In Implementation** folder, it finds each new **major** revision of a quality procedure or work instruction, asks an admin how many questions to write, uses Claude to write a quiz about **what changed since the last revision**, builds a Google Form, sends it to everyone who reviews, approves or needs training on that document, and tracks completion on a dashboard. A training is overdue 15 calendar days after it was sent, and admins can override a status with a comment for exceptions.
+A Google Apps Script app for the Quality team. When a DCR folder lands in the **In Implementation** folder, it finds each new **major** revision of a quality procedure or work instruction, asks an admin how many questions to write, drafts a quiz about **what changed since the last major revision** (with Claude, for free through a chat, or by hand), builds a Google Form, sends it to everyone who reviews, approves or needs training on that document, and tracks completion on a dashboard. A training is overdue 15 calendar days after it was sent, and admins can override a status with a comment for exceptions.
 
 It supplements the existing read-and-understand training. It does not replace the training record.
 
@@ -15,8 +15,8 @@ In Implementation folder ──hourly scan──▶ DCR "(Implementation)" doc, 
                     QMS folder: find "<Doc> Rev <new>" and the last major "OBSOLETE-<Doc> Rev <n>"
                                             │  paragraph diff → suggested question count
                                             ▼
-          Admin email + web app: choose number of questions ──▶ Claude writes questions
-                                            │  admin edits / removes / regenerates
+          Admin email + web app: choose number of questions ──▶ draft questions (3 ways, below)
+                                            │  admin edits / adds / removes
                                             ▼
                Google Form (quiz, verified emails) saved in the Training Forms folder
                                             │
@@ -36,6 +36,18 @@ In Implementation folder ──hourly scan──▶ DCR "(Implementation)" doc, 
 | Send emails, record assignments | **admin** clicks Send after seeing the exact text | `src/Distribute.js` |
 | Log every quiz attempt, roll up scores | 2-hourly trigger and dashboard refresh | `src/Distribute.js` |
 | Dashboard, status overrides and comments, reminders | **admin** | `src/Distribute.js`, web app |
+
+### Three ways to draft the questions
+
+Each revision card in the web app has three buttons:
+
+| Button | What it does | Needs |
+|---|---|---|
+| **Copy prompt for Claude chat** (default) | Builds the full prompt (instructions, DCR summary, paragraph diff against the last major revision, and the new revision text). You copy it into a new chat at claude.ai, then paste Claude's reply back and click **Import questions**. The reply is checked before it's saved. | Any Claude account (counts toward your normal chat usage). No API key. |
+| **Write questions myself** | Opens an empty question editor. Use **+ Add question** to build the quiz by hand. | Nothing |
+| **Generate with Claude API** | Sends the same prompt straight to the Claude API and fills in the editor. The button is greyed out ("not connected") until the `ANTHROPIC_API_KEY` script property is set. | An Anthropic API key (pay per use) |
+
+Whichever button you use, the questions land in the same editor. You can edit, add or remove questions before **Approve & create form**.
 
 Nothing is emailed to staff until an admin has seen the recipient list and the email text and clicked Send. Every admin action goes to the **Audit Log** tab.
 
@@ -94,7 +106,7 @@ A comment is required whenever the status or due date is changed by hand. Commen
 
 ## Setup
 
-You need a Google Workspace account with edit access to the Training Forms folder and view access to the QMS folders and the master list. You also need an Anthropic API key.
+You need a Google Workspace account with edit access to the Training Forms folder and view access to the QMS folders and the master list. An Anthropic API key is optional (see step 4).
 
 1. **Create the script project.** Go to [script.google.com](https://script.google.com) and create a new project, or use [clasp](https://github.com/google/clasp):
 
@@ -118,7 +130,7 @@ clasp push
    Before `clasp push`, copy `config/LocalConfig.example.js` to `src/LocalConfig.js` and fill in the four folder and spreadsheet IDs from their Drive URLs. Or skip the file and add the IDs as Script Properties after step 1.
 2. **Enable the Drive API advanced service (v3).** The manifest does this. In the editor, check that Services lists **Drive**.
 3. **Run `setup()`** from the editor and approve the permissions prompt. It creates the tracker in the Training Forms folder, makes you the admin and installs the hourly and 2-hourly triggers.
-4. **Add the API key.** Go to Project Settings → Script properties → add `ANTHROPIC_API_KEY`.
+4. *(Optional)* **Connect the Claude API.** Go to Project Settings → Script properties → add `ANTHROPIC_API_KEY`. This turns on the **Generate with Claude API** button. Without it, use **Copy prompt for Claude chat** or **Write questions myself**.
 5. **Deploy the web app.** Go to Deploy → New deployment → Web app, set Execute as **Me** and Who has access **Anyone within your domain**. Share the URL with the Quality team.
 6. *(Optional)* Set more script properties:
    - `ADMIN_EMAILS`: comma-separated list of admins
@@ -143,7 +155,8 @@ cd qms-training-quiz && npm run check
 
 ## Data handling
 
-- Only the **procedure text**, the DCR summary of changes and the paragraph diff go to the Claude API (`claude-opus-5-5`, Messages API, structured JSON output). Staff names, emails and scores are never sent.
+- Only the **procedure text**, the DCR summary of changes and the paragraph diff go into the prompt, whether you copy it into a Claude chat or the API sends it (`claude-opus-5-5`, Messages API, structured JSON output). Staff names, emails and scores are never included.
+- With the copy/paste option, use your Trexo Claude account, and paste only the generated prompt and Claude's reply.
 - Controlled procedures and work instructions must not contain patient-identifiable information. Don't point this tool at documents that contain patient data or device gait/walking data.
 - `.docx` and PDF revisions are converted in a temporary copy in the deployer's My Drive. The copy is deleted right after the text is read. Nothing is created in the QMS folders.
 

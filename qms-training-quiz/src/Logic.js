@@ -530,13 +530,14 @@ function validateQuestions(payload, expectedCount) {
     if (!q || typeof q.question !== 'string' || !q.question.trim()) throw new Error('Question ' + (i + 1) + ' has no text');
     if (!Array.isArray(q.options) || q.options.length < 2) throw new Error('Question ' + (i + 1) + ' needs at least 2 options');
     var opts = q.options.map(function (o) { return String(o).trim(); });
+    if (opts.some(function (o) { return !o; })) throw new Error('Question ' + (i + 1) + ' has an empty option – fill it in or remove the question');
     var seen = {};
     opts.forEach(function (o) {
       if (seen[o.toLowerCase()]) throw new Error('Question ' + (i + 1) + ' has duplicate options');
       seen[o.toLowerCase()] = true;
     });
     var ci = Number(q.correctIndex);
-    if (!(ci >= 0 && ci < opts.length && Math.floor(ci) === ci)) throw new Error('Question ' + (i + 1) + ' has an invalid correctIndex');
+    if (!(ci >= 0 && ci < opts.length && Math.floor(ci) === ci)) throw new Error('Question ' + (i + 1) + ': mark the correct answer');
     return {
       question: q.question.trim(),
       options: opts,
@@ -549,6 +550,25 @@ function validateQuestions(payload, expectedCount) {
     throw new Error('Expected ' + expectedCount + ' questions but received ' + qs.length);
   }
   return qs;
+}
+
+/**
+ * Reads questions pasted back from a Claude chat. Accepts plain JSON, JSON in
+ * a ```json fence, text around the JSON, or a bare array of questions.
+ */
+function parsePastedQuestions(text) {
+  var t = String(text || '').trim();
+  var fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  var firstObj = t.indexOf('{'), firstArr = t.indexOf('[');
+  var start = firstArr >= 0 && (firstObj < 0 || firstArr < firstObj) ? firstArr : firstObj;
+  if (start < 0) throw new Error('No JSON found. Paste Claude\'s whole reply.');
+  var end = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  var parsed;
+  try { parsed = JSON.parse(t.slice(start, end + 1)); } catch (e) {
+    throw new Error('The pasted reply is not valid JSON (' + e.message + '). Copy the whole reply and try again.');
+  }
+  return Array.isArray(parsed) ? { questions: parsed } : parsed;
 }
 
 /** Score fraction (0–1) → pass/fail against a threshold percentage. */
@@ -589,6 +609,7 @@ if (typeof module !== 'undefined' && module.exports) {
     parentProcedureId: parentProcedureId,
     staffEmail: staffEmail,
     validateQuestions: validateQuestions,
+    parsePastedQuestions: parsePastedQuestions,
     isPassing: isPassing,
     ymd: ymd
   };

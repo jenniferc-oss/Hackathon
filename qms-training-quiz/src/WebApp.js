@@ -39,7 +39,8 @@ function getAppState() {
     user: email, isAdmin: admin, revisions: revisions,
     countOptions: cfg('QUESTION_COUNT_OPTIONS').map(Number),
     passPercent: cfg('PASS_PERCENT'), windowDays: cfg('TRAINING_WINDOW_DAYS'),
-    trackerUrl: admin ? trackerSpreadsheet().getUrl() : ''
+    trackerUrl: admin ? trackerSpreadsheet().getUrl() : '',
+    apiConnected: admin ? apiConnected() : false
   };
 }
 

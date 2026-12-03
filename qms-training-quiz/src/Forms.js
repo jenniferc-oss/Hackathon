@@ -8,6 +8,7 @@ function createForm(key) {
   if (rev['Form ID']) throw new Error('A form already exists for this revision: ' + rev['Form URL']);
   if (!rev['Questions JSON']) throw new Error('Generate and review questions first.');
   var questions = validateQuestions({ questions: JSON.parse(rev['Questions JSON']) });
+  if (!questions.length) throw new Error('Add at least one question first.');
 
   var title = rev['Document ID'] + ' Rev ' + rev['New Rev'] + ' – Training Quiz (' + rev.DCR + ')';
   var form = FormApp.create(title);
