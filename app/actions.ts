@@ -5,6 +5,8 @@ import { SYNCED, isRecId, toFields } from "@/lib/airtable/write";
 import { writesEnabled } from "@/lib/data";
 import { FORMS, phiFlag, validate } from "@/lib/domain/forms";
 import { EDITABLE, type Coll } from "@/lib/domain/overlay";
+import { settingsFields } from "@/lib/airtable/map";
+import { REGIONS, type Settings } from "@/lib/domain/types";
 
 export type SyncResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -56,5 +58,31 @@ export async function syncDelete(coll: Coll, id: string): Promise<SyncResult> {
     return { ok: true, id };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Airtable delete failed" };
+  }
+}
+
+/** Save the team settings to the base's settings row (created if the table is empty). */
+export async function syncSettings(s: Settings, id?: string): Promise<SyncResult> {
+  if (!writesEnabled()) return { ok: false, error: "Airtable writes are off." };
+  const okNum = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+  const hhmm = (v: unknown) => typeof v === "string" && /^\d{2}:\d{2}$/.test(v);
+  if (
+    !s || !Array.isArray(s.team) || !s.team.every((t) => typeof t === "string") || !s.home || typeof s.home.name !== "string" ||
+    ![s.stations, s.slotMinutes, s.transitDomestic, s.transitInternational, s.home.lat, s.home.lon].every(okNum) ||
+    !hhmm(s.dayStart) || !hhmm(s.dayEnd) || !(REGIONS as readonly string[]).includes(s.homeRegion)
+  ) return { ok: false, error: "Bad input" };
+  for (const t of [...s.team, s.home.name]) {
+    const why = phiFlag(t);
+    if (why) return { ok: false, error: `This looks like ${why}. Settings hold team names and places only.` };
+  }
+  try {
+    const fields = settingsFields(s);
+    let rid = id ?? "";
+    if (isRecId(rid)) await updateRecord("settings", rid, fields as never);
+    else rid = await createRecord("settings", { name: "Team settings", ...fields });
+    updateTag("at:settings");
+    return { ok: true, id: rid };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Airtable write failed" };
   }
 }

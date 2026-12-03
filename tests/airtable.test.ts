@@ -54,9 +54,9 @@ describe("PHI boundary in the schema map", () => {
     expect(all).not.toContain(LEAD_NOTES);
     expect(all).not.toContain(ORDER_NOTES);
   });
-  it("maps only the 16 CC tables", () => {
+  it("maps only the 17 CC tables", () => {
     expect(Object.keys(TABLES).sort()).toEqual(Object.keys(F).sort());
-    expect(new Set(Object.values(TABLES)).size).toBe(16);
+    expect(new Set(Object.values(TABLES)).size).toBe(17);
   });
   it("has no field that names a patient, date of birth or contact detail", () => {
     const keys = Object.values(F).flatMap((t) => Object.keys(t));
@@ -84,5 +84,22 @@ describe("repository hygiene (public repo)", () => {
       expect(BASE_ID.test(s), f).toBe(false);
       expect(TOKEN.test(s), f).toBe(false);
     }
+  });
+});
+
+describe("team settings row", () => {
+  it("reads the row, falls back to defaults, and writes back the same values", async () => {
+    const { toSettings, settingsFields } = await import("@/lib/airtable/map");
+    const { DEFAULT_SETTINGS } = await import("@/lib/domain/types");
+    expect(toSettings(undefined)).toEqual(DEFAULT_SETTINGS);
+    const s = toSettings({ id: "recSSSSSSSSSSSSSS", fields: { [F.settings.team]: "Ana, Bo ", [F.settings.stations]: 3, [F.settings.dayStart]: "8am", [F.settings.homeRegion]: "Nowhere" } });
+    expect(s.team).toEqual(["Ana", "Bo"]);
+    expect(s.stations).toBe(3);
+    expect(s.dayStart).toBe(DEFAULT_SETTINGS.dayStart); // not HH:MM
+    expect(s.homeRegion).toBe(DEFAULT_SETTINGS.homeRegion);
+    const back = settingsFields(s);
+    expect(Object.keys(back).every((k) => k in F.settings)).toBe(true);
+    const rec = { id: "x", fields: Object.fromEntries(Object.entries(back).map(([k, v]) => [(F.settings as Record<string, string>)[k], v])) };
+    expect(toSettings(rec)).toEqual(s);
   });
 });

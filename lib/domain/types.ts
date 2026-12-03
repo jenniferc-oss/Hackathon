@@ -310,4 +310,6 @@ export interface Dataset {
   settings: Settings;
   /** Airtable only: record id → when the record last changed in the base (ISO time). */
   modified?: Record<string, string>;
+  /** Airtable record holding the team settings, when reading the base. */
+  settingsId?: string;
 }

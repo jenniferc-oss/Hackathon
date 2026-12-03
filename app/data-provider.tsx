@@ -5,7 +5,7 @@
 // localStorage only, so the public preview never shares them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { syncDelete, syncSave } from "./actions";
+import { syncDelete, syncSave, syncSettings } from "./actions";
 import { dropEdits, markSynced, pkey, reconcile, strays, type Pending, type PendingMap } from "@/lib/domain/sync";
 import { syncable } from "@/lib/airtable/write";
 import { applyOverlay, editCount, emptyOverlay, newId, parseOverlay, withDelete, withUpsert, type Coll, type Overlay } from "@/lib/domain/overlay";
@@ -38,7 +38,8 @@ interface Api {
   };
   save: (k: Coll, rec: { id?: string } & Record<string, unknown>) => string;
   remove: (k: Coll, id: string) => void;
-  saveSettings: (s: Partial<Settings>) => void;
+  /** Saves to Airtable when writes are on (resolves with an error message, or "" on success). */
+  saveSettings: (s: Partial<Settings>) => Promise<string>;
   reset: () => void;
   openForm: (k: FormColl, id?: string, defaults?: Record<string, unknown>) => void;
 }
@@ -141,7 +142,7 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
   }, [setPending, pump]);
 
   const d = useMemo(() => applyOverlay(base, ov), [base, ov]);
-  const stray = useMemo(() => (live && ready ? strays(base, ov, pending, syncable) : []), [live, ready, base, ov, pending]);
+  const stray = useMemo(() => (live && ready ? strays(base, ov, pending, syncable).length + (ov.settings ? 1 : 0) : 0), [live, ready, base, ov, pending]);
 
   /** Send earlier browser-only edits to Airtable now (they count as made now); drop the ones that can't go. */
   const sendStray = useCallback(() => {
@@ -155,10 +156,12 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
     }
     setPending(next);
     void pump();
-  }, [base, commit, setPending, pump]);
+    const s = ovRef.current.settings;
+    if (s) void syncSettings({ ...base.settings, ...s }, base.settingsId).then((r) => { if (r.ok) { commit((o) => ({ ...o, settings: undefined })); router.refresh(); } });
+  }, [base, commit, setPending, pump, router]);
 
   const discardStray = useCallback(() => {
-    commit((o) => dropEdits(o, strays(base, o, pendRef.current, syncable)));
+    commit((o) => ({ ...dropEdits(o, strays(base, o, pendRef.current, syncable)), settings: undefined }));
   }, [base, commit]);
 
   const api = useMemo<Api>(() => ({
@@ -181,7 +184,15 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
       if (!/^rec/.test(id)) { const r = { ...pendRef.current }; delete r[pkey(k, id)]; setPending(r); return; } // never reached Airtable
       queue({ coll: k, id, op: "delete", at: Date.now() });
     },
-    saveSettings: (s) => commit((o) => ({ ...o, settings: { ...o.settings, ...s } })),
+    saveSettings: async (s) => {
+      commit((o) => ({ ...o, settings: { ...o.settings, ...s } }));
+      if (!live) return "";
+      const res = await syncSettings({ ...d.settings, ...s }, base.settingsId);
+      if (!res.ok) return res.error;
+      commit((o) => ({ ...o, settings: undefined })); // the base now holds them
+      router.refresh();
+      return "";
+    },
     reset: () => { commit(() => emptyOverlay()); setPending({}); },
     sync: {
       waiting: Object.values(pending).filter((p) => !p.synced).length,
@@ -192,7 +203,7 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
         setPending(r);
         void pump();
       },
-      stray: stray.length,
+      stray,
       sendStray,
       discardStray,
     },
@@ -201,7 +212,7 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
       const rec = id ? list.find((r) => r.id === id) : undefined;
       setForm({ coll: k, rec: { ...(rec ?? defaults ?? {}) }, isNew: !rec });
     },
-  }), [d, ready, source, writes, ov, commit, live, queue, pending, setPending, pump, stray, sendStray, discardStray]);
+  }), [d, base, router, ready, source, writes, ov, commit, live, queue, pending, setPending, pump, stray, sendStray, discardStray]);
 
   return (
     <Ctx.Provider value={api}>

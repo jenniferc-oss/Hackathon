@@ -23,6 +23,7 @@ export const TABLES = {
   orders: "tblEowcp9BuUj1qZE",
   expenses: "tblrtcD1ZwERwxCct",
   consents: "tbl0RF1LO08kKq8cX",
+  settings: "tblh76BtIS2Tya5uP",
 } as const;
 
 export type TableKey = keyof typeof TABLES;
@@ -212,6 +213,21 @@ export const F = {
     stored: "fldaF084H1v3ludMU",
     clips: "fld67CcGfOSP83Fqp",
   },
+  // One row of team settings: names and places only.
+  settings: {
+    name: "fldAsFxGClNDpGx9a",
+    team: "fldp2oRtHPE4CGa7T",
+    stations: "fldE4mmxOOLmSAuVC",
+    slotMinutes: "fld9WbNJ4KtcUdizY",
+    dayStart: "fldDkEHObxFsnucoF",
+    dayEnd: "fldAvyK4e2VVrYceq",
+    transitDomestic: "fldkpUPzN7GRL2wvx",
+    transitInternational: "fldrCedCSD7Nn4MC9",
+    homeRegion: "fldh9GHMjb4DnG72q",
+    homeName: "fldtnfPYrDlKabaSS",
+    homeLat: "fld6n7YCapN933DhR",
+    homeLon: "fldWkAxTLPomez1KH",
+  },
 } as const satisfies Record<TableKey, Record<string, string>>;
 
 /** Each table's "Last modified" field (read only). Used so the most recent edit wins. */
@@ -229,4 +245,5 @@ export const MODIFIED: Partial<Record<TableKey, string>> = {
   orders: "fldMVvZQMO7qJ4I6x",
   expenses: "fldzqIrryBhKTW7QD",
   consents: "fldmnKCApiDJdLQu0",
+  settings: "fldyje8HFbX6jQ7B2",
 };
