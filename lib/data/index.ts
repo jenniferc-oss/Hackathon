@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { listAll } from "../airtable/client";
 import * as M from "../airtable/map";
+import { MODIFIED, type TableKey } from "../airtable/schema";
+import type { AirtableRecord } from "../airtable/map";
 import { DEFAULT_SETTINGS, type Dataset } from "../domain/types";
 import { SAMPLE } from "./sample";
 
@@ -17,23 +19,32 @@ export function writesEnabled(): boolean {
 }
 
 async function fromAirtable(): Promise<Dataset> {
+  // Record id → Airtable's "Last modified" time, so the browser can tell whose edit is newer.
+  const modified: Record<string, string> = {};
+  const get = async (t: TableKey): Promise<AirtableRecord[]> => {
+    const rs = await listAll(t);
+    const f = MODIFIED[t];
+    if (f) for (const r of rs) if (typeof r.fields[f] === "string") modified[r.id] = r.fields[f] as string;
+    return rs;
+  };
   // Sequential on purpose: the client throttles to Airtable's 5 req/s limit anyway.
-  const conferences = (await listAll("conferences")).map(M.toConference);
-  const tasks = (await listAll("tasks")).map(M.toTask);
-  const leads = (await listAll("leads")).map(M.toLead);
-  const contacts = (await listAll("network")).map(M.toContact);
-  const devices = (await listAll("devices")).map(M.toDevice);
-  const shipments = (await listAll("shipments")).map(M.toShipment);
-  const printOrders = (await listAll("printOrders")).map(M.toPrintOrder);
-  const bookings = (await listAll("bookings")).map(M.toBooking);
-  const clearances = (await listAll("clearances")).map(M.toClearance);
-  const claims = (await listAll("claims")).map(M.toClaim);
-  const literature = (await listAll("literature")).map(M.toLiterature);
-  const promoSends = (await listAll("promoSends")).map(M.toPromoSend);
-  const social = (await listAll("social")).map(M.toSocialPost);
-  const orders = (await listAll("orders")).map(M.toOrder);
-  // No expense, consent, country or sale columns in the base yet: costs come from the event record.
-  return { expenses: [], consents: [], conferences, tasks, leads, contacts, devices, shipments, printOrders, bookings, clearances, claims, literature, promoSends, social, orders, settings: DEFAULT_SETTINGS };
+  const conferences = (await get("conferences")).map(M.toConference);
+  const tasks = (await get("tasks")).map(M.toTask);
+  const leads = (await get("leads")).map(M.toLead);
+  const contacts = (await get("network")).map(M.toContact);
+  const devices = (await get("devices")).map(M.toDevice);
+  const shipments = (await get("shipments")).map(M.toShipment);
+  const printOrders = (await get("printOrders")).map(M.toPrintOrder);
+  const bookings = (await get("bookings")).map(M.toBooking);
+  const clearances = (await get("clearances")).map(M.toClearance);
+  const claims = (await get("claims")).map(M.toClaim);
+  const literature = (await get("literature")).map(M.toLiterature);
+  const promoSends = (await get("promoSends")).map(M.toPromoSend);
+  const social = (await get("social")).map(M.toSocialPost);
+  const orders = (await get("orders")).map(M.toOrder);
+  const expenses = (await get("expenses")).map(M.toExpense);
+  const consents = (await get("consents")).map(M.toConsent);
+  return { expenses, consents, conferences, tasks, leads, contacts, devices, shipments, printOrders, bookings, clearances, claims, literature, promoSends, social, orders, settings: DEFAULT_SETTINGS, modified };
 }
 
 /** The whole dataset for one request. Conferences come back sorted by start date. */

@@ -46,7 +46,7 @@ export function SetupView() {
     <>
       <h1>Setup</h1>
       <p className="sub">
-        Data source: <b>{source === "airtable" ? (writes ? "Airtable, task ticks write to the base" : "Airtable, read only") : "synthetic sample data"}</b>. Anything you add or change here is saved in this browser only, on top of that data, and nobody else sees it.
+        Data source: <b>{source === "airtable" ? (writes ? "Airtable, two-way sync" : "Airtable, read only") : "synthetic sample data"}</b>. {source === "airtable" && writes ? "Everything you add or change here is saved to the Airtable base, and changes made in Airtable show here within about 20 seconds. If the same record is changed in both places, the most recent edit wins. Settings stay in this browser." : "Anything you add or change here is saved in this browser only, on top of that data, and nobody else sees it."}
       </p>
       <form className="card fgrid" onSubmit={submit} key={JSON.stringify(s)}>
         <label>Team members (comma-separated)<input name="team" defaultValue={s.team.join(", ")} /></label>

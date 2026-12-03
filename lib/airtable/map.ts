@@ -1,7 +1,7 @@
 // Pure mappers from Airtable REST records (returnFieldsByFieldId=true) to domain shapes.
 import { F } from "./schema";
 import type {
-  Claim, Clearance, Conference, Contact, DemoBooking, Device, Lead, Literature, OrderReadiness,
+  Claim, Clearance, Conference, ConsentRecord, Contact, DemoBooking, Device, Expense, Lead, Literature, OrderReadiness,
   PrintOrder, PromoSend, Shipment, SocialPost, Task,
 } from "../domain/types";
 
@@ -51,7 +51,18 @@ export function toConference(r: AirtableRecord): Conference {
     costShipping: num(g("costShipping")),
     costPrint: num(g("costPrint")),
     badgeScans: num(g("badgeScans")),
-    kind: "Conference", // the Airtable table has no kind column yet; roadshows/opportunities come later
+    kind: (str(g("kind")) as Conference["kind"]) ?? "Conference",
+    region: str(g("region")) as Conference["region"],
+    country: str(g("country")),
+    host: str(g("host")),
+    hostContact: str(g("hostContact")),
+    attendees: num(g("attendees")),
+    oppType: str(g("oppType")) as Conference["oppType"],
+    partner: str(g("partner")),
+    familyRef: str(g("familyRef")),
+    consentStatus: str(g("consentStatus")) as Conference["consentStatus"],
+    reach: num(g("reach")),
+    mediaPlan: str(g("mediaPlan")),
   };
 }
 
@@ -79,6 +90,8 @@ export function toLead(r: AirtableRecord): Lead {
     value: num(g("value")),
     next: str(g("next")),
     owner: str(g("owner")),
+    sale: num(g("sale")),
+    closed: str(g("closed")),
   };
 }
 
@@ -162,6 +175,7 @@ export function toSocialPost(r: AirtableRecord): SocialPost {
     impressions: num(g("impressions")),
     engagements: num(g("engagements")),
     clicks: num(g("clicks")),
+    consentRef: str(g("consentRef")),
   };
 }
 
@@ -213,4 +227,35 @@ export function toClaim(r: AirtableRecord): Claim {
 export function toOrder(r: AirtableRecord): OrderReadiness {
   const g = pick(r, F.orders);
   return { id: r.id, leadId: link(g("lead")), path: str(g("path")) ?? "", completed: strs(g("completed")), owner: str(g("owner")) };
+}
+
+export function toExpense(r: AirtableRecord): Expense {
+  const g = pick(r, F.expenses);
+  return {
+    id: r.id,
+    conferenceId: link(g("conference")) ?? "",
+    category: (str(g("category")) as Expense["category"]) ?? "Other",
+    description: str(g("description")),
+    people: num(g("people")),
+    units: num(g("units")),
+    unitCost: num(g("unitCost")),
+    amount: num(g("amount")) ?? 0,
+    status: (str(g("status")) as Expense["status"]) ?? "Estimate",
+  };
+}
+
+export function toConsent(r: AirtableRecord): ConsentRecord {
+  const g = pick(r, F.consents);
+  return {
+    id: r.id,
+    ref: str(g("ref")) ?? "—",
+    conferenceId: link(g("conference")),
+    ageBand: str(g("ageBand")) as ConsentRecord["ageBand"],
+    signer: str(g("signer")) as ConsentRecord["signer"],
+    signed: str(g("signed")),
+    expires: str(g("expires")),
+    scope: str(g("scope")) as ConsentRecord["scope"],
+    stored: g("stored") === true,
+    clips: num(g("clips")) ?? 0,
+  };
 }
