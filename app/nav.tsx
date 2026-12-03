@@ -47,10 +47,12 @@ export function Nav({ mode, dept }: { mode: string; dept: Department | "" }) {
           {DEPTS[dept].tabs.map((t) => link(t))}
           {shared.length > 0 && <div className="grp">Shared</div>}
           {shared.map((t) => link(t))}
+          {link("/tools", "Conference tools", "Box inventory tracker and other tools for shows")}
         </>
       ) : (
         <>
           {link("/")}
+          {link("/tools", "Conference tools", "Box inventory tracker and other tools for shows")}
           <p className="nohint">Choose your department above to open its tools.</p>
         </>
       )}
