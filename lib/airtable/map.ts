@@ -2,8 +2,9 @@
 import { F } from "./schema";
 import type {
   Claim, Clearance, Conference, ConsentRecord, Contact, DemoBooking, Device, Expense, Lead, Literature, OrderReadiness,
-  PrintOrder, PromoSend, Shipment, SocialPost, Task,
+  PrintOrder, PromoSend, Region, Settings, Shipment, SocialPost, Task,
 } from "../domain/types";
+import { DEFAULT_SETTINGS, REGIONS } from "../domain/types";
 
 export interface AirtableRecord {
   id: string;
@@ -257,5 +258,43 @@ export function toConsent(r: AirtableRecord): ConsentRecord {
     scope: str(g("scope")) as ConsentRecord["scope"],
     stored: g("stored") === true,
     clips: num(g("clips")) ?? 0,
+  };
+}
+
+/** The team settings row; anything blank or invalid falls back to the defaults. */
+export function toSettings(r: AirtableRecord | undefined): Settings {
+  if (!r) return DEFAULT_SETTINGS;
+  const g = pick(r, F.settings);
+  const d = DEFAULT_SETTINGS;
+  const hhmm = (v: unknown, dflt: string) => { const t = str(v); return t && /^\d{2}:\d{2}$/.test(t) ? t : dflt; };
+  const team = (str(g("team")) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const region = str(g("homeRegion"));
+  return {
+    team: team.length ? team : d.team,
+    stations: num(g("stations")) ?? d.stations,
+    slotMinutes: num(g("slotMinutes")) ?? d.slotMinutes,
+    dayStart: hhmm(g("dayStart"), d.dayStart),
+    dayEnd: hhmm(g("dayEnd"), d.dayEnd),
+    transitDomestic: num(g("transitDomestic")) ?? d.transitDomestic,
+    transitInternational: num(g("transitInternational")) ?? d.transitInternational,
+    homeRegion: region && (REGIONS as readonly string[]).includes(region) ? (region as Region) : d.homeRegion,
+    home: { name: str(g("homeName")) ?? d.home.name, lat: num(g("homeLat")) ?? d.home.lat, lon: num(g("homeLon")) ?? d.home.lon },
+  };
+}
+
+/** App settings → Airtable fields (by key in F.settings). */
+export function settingsFields(s: Settings): Record<string, unknown> {
+  return {
+    team: s.team.join(", "),
+    stations: s.stations,
+    slotMinutes: s.slotMinutes,
+    dayStart: s.dayStart,
+    dayEnd: s.dayEnd,
+    transitDomestic: s.transitDomestic,
+    transitInternational: s.transitInternational,
+    homeRegion: s.homeRegion,
+    homeName: s.home.name,
+    homeLat: s.home.lat,
+    homeLon: s.home.lon,
   };
 }

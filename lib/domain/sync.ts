@@ -82,3 +82,40 @@ export function markSynced(o: Overlay, pending: PendingMap, p: Pending, newId: s
   }
   return { overlay, pending: rest };
 }
+
+/** Is this a temporary id the app gave a record made here (see newId)? */
+export const isTempId = (coll: Coll, id: string) => new RegExp(`^${coll}-[a-z0-9]{9,}$`).test(id);
+
+export interface Stray { coll: Coll; id: string; op: "save" | "delete"; sendable: boolean }
+
+/**
+ * Edits in this browser that are not queued for Airtable: made before writes were turned on.
+ * Sendable ones change or delete a record the base has, or create a new one. The rest (edits to
+ * sample data, or to records no longer in the base) can only be discarded.
+ */
+export function strays(base: Dataset, o: Overlay, pending: PendingMap, synced: (c: Coll) => boolean): Stray[] {
+  const out: Stray[] = [];
+  const has = (c: Coll, id: string) => ((base as unknown as Record<string, { id: string }[]>)[c] ?? []).some((r) => r.id === id);
+  for (const [c, m] of Object.entries(o.upserts) as [Coll, Record<string, unknown>][]) {
+    if (!synced(c)) continue;
+    for (const id of Object.keys(m ?? {})) {
+      if (pending[pkey(c, id)]) continue;
+      out.push({ coll: c, id, op: "save", sendable: has(c, id) || isTempId(c, id) });
+    }
+  }
+  for (const [c, l] of Object.entries(o.deleted) as [Coll, string[]][]) {
+    if (!synced(c)) continue;
+    for (const id of l ?? []) {
+      if (pending[pkey(c, id)]) continue;
+      out.push({ coll: c, id, op: "delete", sendable: has(c, id) });
+    }
+  }
+  return out;
+}
+
+/** Drop edits from the overlay (used to discard strays that can't or shouldn't be sent). */
+export function dropEdits(o: Overlay, list: Pick<Stray, "coll" | "id" | "op">[]): Overlay {
+  let out = o;
+  for (const s of list) out = s.op === "delete" ? dropDelete(out, s.coll, s.id) : dropUpsert(out, s.coll, s.id);
+  return out;
+}

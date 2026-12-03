@@ -64,7 +64,7 @@ function byFieldId(table: TableKey, fields: Record<string, unknown>) {
   }
   return body;
 }
-const RW: readonly TableKey[] = ["conferences", "tasks", "leads", "network", "devices", "shipments", "printOrders", "bookings", "social", "orders", "promoSends", "expenses", "consents"];
+const RW: readonly TableKey[] = ["conferences", "tasks", "leads", "network", "devices", "shipments", "printOrders", "bookings", "social", "orders", "promoSends", "expenses", "consents", "settings"];
 function writable(table: TableKey) {
   if (!RW.includes(table)) throw new Error(`${table} is read only`); // claims, clearances, literature are RA-owned
 }

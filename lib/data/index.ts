@@ -44,7 +44,9 @@ async function fromAirtable(): Promise<Dataset> {
   const orders = (await get("orders")).map(M.toOrder);
   const expenses = (await get("expenses")).map(M.toExpense);
   const consents = (await get("consents")).map(M.toConsent);
-  return { expenses, consents, conferences, tasks, leads, contacts, devices, shipments, printOrders, bookings, clearances, claims, literature, promoSends, social, orders, settings: DEFAULT_SETTINGS, modified };
+  const settingsRow = (await get("settings"))[0];
+  const settings = M.toSettings(settingsRow);
+  return { expenses, consents, conferences, tasks, leads, contacts, devices, shipments, printOrders, bookings, clearances, claims, literature, promoSends, social, orders, settings, settingsId: settingsRow?.id, modified };
 }
 
 /** The whole dataset for one request. Conferences come back sorted by start date. */

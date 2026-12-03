@@ -20,7 +20,7 @@ export function SetupView() {
   const { d, source, writes, edits, saveSettings, reset } = useData();
   const s = d.settings;
   const [msg, setMsg] = useState("");
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const n = (k: string, dflt: number) => { const v = Number(f.get(k)); return Number.isFinite(v) && String(f.get(k)) !== "" ? v : dflt; };
@@ -30,7 +30,7 @@ export function SetupView() {
       const why = phiFlag(t);
       if (why) return setMsg(`That looks like ${why}. Settings hold team names and places only.`);
     }
-    saveSettings({
+    const err = await saveSettings({
       team: team.length ? team : s.team,
       stations: Math.min(4, Math.max(1, n("stations", s.stations))),
       slotMinutes: Math.max(15, n("slot", s.slotMinutes)),
@@ -40,13 +40,13 @@ export function SetupView() {
       transitInternational: n("intl", s.transitInternational),
       home: { name: homeName || s.home.name, lat: n("homeLat", s.home.lat), lon: n("homeLon", s.home.lon) },
     });
-    setMsg("Settings saved in this browser.");
+    setMsg(err ? `Not saved to Airtable: ${err}` : source === "airtable" && writes ? "Settings saved to Airtable for the whole team." : "Settings saved in this browser.");
   };
   return (
     <>
       <h1>Setup</h1>
       <p className="sub">
-        Data source: <b>{source === "airtable" ? (writes ? "Airtable, two-way sync" : "Airtable, read only") : "synthetic sample data"}</b>. {source === "airtable" && writes ? "Everything you add or change here is saved to the Airtable base, and changes made in Airtable show here within about 20 seconds. If the same record is changed in both places, the most recent edit wins. Settings stay in this browser." : "Anything you add or change here is saved in this browser only, on top of that data, and nobody else sees it."}
+        Data source: <b>{source === "airtable" ? (writes ? "Airtable, two-way sync" : "Airtable, read only") : "synthetic sample data"}</b>. {source === "airtable" && writes ? "Everything you add or change here is saved to the Airtable base, and changes made in Airtable show here within about 20 seconds. If the same record is changed in both places, the most recent edit wins. Team settings are saved there too." : "Anything you add or change here is saved in this browser only, on top of that data, and nobody else sees it."}
       </p>
       <form className="card fgrid" onSubmit={submit} key={JSON.stringify(s)}>
         <label>Team members (comma-separated)<input name="team" defaultValue={s.team.join(", ")} /></label>
