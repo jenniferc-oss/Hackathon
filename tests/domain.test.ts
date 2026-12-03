@@ -1,3 +1,4 @@
+import { DEPTS, asDept, deptKpis, sharedFor } from "@/lib/domain/departments";
 import { byCountry, countryCode, confCountry } from "@/lib/domain/countries";
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "@/lib/domain/dates";
@@ -329,5 +330,29 @@ describe("countries and flags", () => {
     expect(g.map((x) => x.name)).toEqual(["United States", "Country TBC", "Greece"]);
     expect(g[0].from).toBe("2027-03-01");
     expect(g[0].events).toHaveLength(2);
+  });
+});
+
+describe("department views", () => {
+  it("accepts only known departments", () => {
+    expect(asDept("Sales")).toBe("Sales");
+    expect(asDept("sales")).toBe("");
+    expect(asDept(undefined)).toBe("");
+  });
+  it("adds Overview and Checklist as shared tabs only when missing", () => {
+    expect(sharedFor("Sales")).toEqual(["/", "/checklist"]);
+    expect(sharedFor("Logistics")).toEqual(["/"]);
+    expect(sharedFor("Admin")).toEqual([]);
+  });
+  it("gives every department four KPIs on the sample data", () => {
+    for (const k of Object.keys(DEPTS) as (keyof typeof DEPTS)[]) {
+      const kp = deptKpis(k, SAMPLE, "2026-12-03");
+      expect(kp).toHaveLength(4);
+      for (const [v] of kp) expect(String(v)).not.toMatch(/NaN|undefined/);
+    }
+  });
+  it("counts a device as available unless booked for an event still to come", () => {
+    const d = { ...SAMPLE, devices: [{ id: "x", name: "THEO 1", type: "THEO", bookedForId: "cpa26" }, { id: "y", name: "THEO 2", type: "THEO", bookedForId: "csm27" }] } as typeof SAMPLE;
+    expect(deptKpis("Clinical", d, "2026-12-03")[2][0]).toBe("1 / 2");
   });
 });

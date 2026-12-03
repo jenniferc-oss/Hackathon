@@ -71,3 +71,11 @@ input[type=range]{width:100%}
 .fchip{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;border-radius:999px;padding:5px 6px 5px 8px;font-size:14px;font-weight:600;min-height:38px}
 .fchip:hover{border-color:var(--ink)}.fchip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .fchip small{color:var(--mut);font-weight:500}.fchip b{background:var(--soft);border-radius:999px;min-width:24px;padding:1px 7px;font-size:12px;text-align:center}
+.dsel{display:grid;gap:4px;font-weight:600;font-size:14px;color:var(--mut);padding:0 8px 6px}
+.dsel select{font-size:15px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink);padding:6px 8px;min-height:40px}
+nav.rail a b{margin-left:auto;background:var(--red);color:#fff;border-radius:999px;font-size:12px;padding:1px 7px}
+nav.rail a[aria-current=page] i{background:currentColor}
+.nohint{font-size:14px;color:var(--mut);padding:6px 10px;margin:0;line-height:1.45}
+@media(max-width:860px){.dsel{flex:none;padding:0 6px 0 0;align-self:center}.dsel{font-size:0;gap:0}.dsel select{font-size:14px;min-height:36px}.nohint{flex:none;align-self:center;padding:0 8px;white-space:nowrap}}
+@media(max-width:860px){.brand.logo{display:none}nav.rail{align-items:center}}
+@media(max-width:860px){.dsel select{max-width:150px}}
