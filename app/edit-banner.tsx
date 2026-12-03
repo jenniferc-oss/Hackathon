@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useData } from "./data-provider";
 
 export function EditBanner() {
-  const { source, writes, edits, reset, sync } = useData();
+  const { source, writes, offReason, edits, reset, sync } = useData();
   if (source === "airtable" && writes) {
     return (
       <div className={`banner editbar ${sync.error ? "warn" : ""}`}>
@@ -30,6 +30,7 @@ export function EditBanner() {
       <span>
         {source === "sample" ? "Showing synthetic sample data." : "Showing the Airtable base (read only)."} You can add and edit records: changes are saved in this browser only
         {edits ? ` (${edits} so far)` : ""}.
+        {source === "airtable" && offReason ? ` Airtable writes are off: ${offReason}` : ""}
       </span>
       {edits > 0 && (
         <>

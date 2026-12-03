@@ -9,13 +9,29 @@ import { SAMPLE } from "./sample";
 
 export type Source = "sample" | "airtable";
 
+// Settings pasted into a hosting dashboard often carry quotes, spaces or a different case.
+const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g, "").trim().toLowerCase();
+
 export function dataSource(): Source {
-  return process.env.DATA_SOURCE === "airtable" ? "airtable" : "sample";
+  return clean(process.env.DATA_SOURCE) === "airtable" ? "airtable" : "sample";
 }
 
-/** Writes only when reading live Airtable AND the operator has opted in. */
+/** Writes only when reading live Airtable AND the operator has opted in (1, true, yes or on). */
 export function writesEnabled(): boolean {
-  return dataSource() === "airtable" && process.env.AIRTABLE_WRITES === "1";
+  return dataSource() === "airtable" && ["1", "true", "yes", "on"].includes(clean(process.env.AIRTABLE_WRITES));
+}
+
+/**
+ * Why writes are off, in words an operator can act on, or "" when they are on. Names settings only,
+ * never their values (except AIRTABLE_WRITES itself, which is not a secret).
+ */
+export function writesOffReason(): string {
+  if (writesEnabled()) return "";
+  const where = process.env.VERCEL_ENV ? ` for this ${process.env.VERCEL_ENV} deployment` : "";
+  if (dataSource() !== "airtable") return `DATA_SOURCE is not set to airtable${where}.`;
+  const w = process.env.AIRTABLE_WRITES;
+  if (w === undefined || w.trim() === "") return `AIRTABLE_WRITES is not set${where}. Set it to 1 and redeploy.`;
+  return `AIRTABLE_WRITES is "${w.slice(0, 12)}"${where}. Set it to 1 and redeploy.`;
 }
 
 async function fromAirtable(): Promise<Dataset> {
