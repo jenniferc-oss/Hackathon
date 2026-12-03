@@ -7,6 +7,9 @@ import { confRegion, deviceClashes } from "@/lib/domain/logistics";
 import { fmtDate, money } from "@/lib/domain/format";
 import { AlertRow, Kpi, Pill } from "./ui";
 import { ConferenceMap } from "./conference-map";
+import { CountryChips } from "./country-chips";
+import { CountryTag } from "./flag";
+import { confCountry } from "@/lib/domain/countries";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +33,15 @@ export default async function Overview() {
         <Kpi n={money(open.reduce((s, l) => s + (l.value ?? 0), 0))} l="Open pipeline" />
         <Kpi n={money(booked.reduce((s, c) => s + costOf(c, d.expenses), 0))} l="Committed spend" />
       </div>
+      {upcoming.length > 0 && (
+        <>
+          <div className="row" style={{ margin: "4px 0 6px" }}>
+            <b>Where we’re headed this season</b>
+            <span style={{ color: "var(--mut)", fontSize: 14 }}>Click a flag to see its events</span>
+          </div>
+          <CountryChips events={upcoming} />
+        </>
+      )}
       <h2>Where we’re going</h2>
       <p className="sub" style={{ marginBottom: 10 }}>
         Each conference shows the Trexo device in a ring coloured by status (green booked, blue planned, amber considering, grey done), with its number in date order;
@@ -57,6 +69,7 @@ export default async function Overview() {
                   <span className="sp" />
                   <Pill s={c.status} />
                 </div>
+                <div style={{ marginTop: 4 }}><CountryTag code={confCountry(c)} /></div>
                 <div style={{ fontSize: 14, color: "var(--mut)" }}>
                   {fmtDate(c.start)}–{fmtDate(c.end)} · {c.city} · {confRegion(c)}
                   {c.id === next?.id ? " · next booked" : ""}

@@ -1,3 +1,4 @@
+import { byCountry, countryCode, confCountry } from "@/lib/domain/countries";
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "@/lib/domain/dates";
 import { offsetDate, orderProgress, promoSchedule, tMinus, taskTemplateFor } from "@/lib/domain/schedule";
@@ -301,5 +302,32 @@ describe("overview map device labels", () => {
   });
   it("hides device types that are toggled off and skips unknown places", () => {
     expect(devicePins([dev("R1", "TRO", "London, UK"), dev("T1", "THEO", "Nowhere")], evs, new Set(["THEO"] as const), "2026-12-03")).toEqual([]);
+  });
+});
+
+describe("countries and flags", () => {
+  it("derives the country from city text, provinces before US states", () => {
+    expect(countryCode("Halifax, NS")).toBe("CA");
+    expect(countryCode("Ottawa, ON")).toBe("CA");
+    expect(countryCode("Philadelphia, PA")).toBe("US");
+    expect(countryCode("New York metro area")).toBe("US");
+    expect(countryCode("Guadalajara, Mexico")).toBe("MX");
+    expect(countryCode("Galway, Ireland")).toBe("IE");
+    expect(countryCode("Venue TBC")).toBe("");
+  });
+  it("prefers the event's own country field", () => {
+    expect(confCountry({ city: "Somewhere, PA", country: "Greece" })).toBe("GR");
+  });
+  it("groups events by country, most events first", () => {
+    const cs = [
+      { id: "a", city: "Athens, Greece", start: "2027-06-09" },
+      { id: "b", city: "Denver, CO", start: "2027-09-22" },
+      { id: "c", city: "Chicago, IL", start: "2027-03-01" },
+      { id: "d", city: "Venue TBC", start: "2027-01-01" },
+    ] as never[];
+    const g = byCountry(cs);
+    expect(g.map((x) => x.name)).toEqual(["United States", "Country TBC", "Greece"]);
+    expect(g[0].from).toBe("2027-03-01");
+    expect(g[0].events).toHaveLength(2);
   });
 });

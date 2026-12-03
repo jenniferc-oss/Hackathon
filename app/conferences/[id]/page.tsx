@@ -7,6 +7,8 @@ import { boothKit, confRegion, destinationChecklist, deviceAllowed, isInternatio
 import { promoSchedule, tMinus, taskTemplateFor } from "@/lib/domain/schedule";
 import { fmtDate, fmtDateYear, money, tLabel } from "@/lib/domain/format";
 import { Kpi, Pill } from "../../ui";
+import { CountryTag } from "../../flag";
+import { confCountry } from "@/lib/domain/countries";
 import { TaskToggle } from "../../task-toggle";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,11 @@ export default async function ConferencePage({ params }: { params: Promise<{ id:
   return (
     <>
       <p><Link href="/conferences">← Conferences</Link></p>
-      <h1>{c.short}</h1>
+      <div className="row" style={{ alignItems: "center" }}>
+        <h1>{c.short}</h1>
+        <span className="sp" />
+        <CountryTag code={confCountry(c)} />
+      </div>
       <p className="sub">
         {c.name} · {fmtDateYear(c.start)} to {fmtDateYear(c.end)} · {c.city}{c.venue ? `, ${c.venue}` : ""} · {confRegion(c)}
         {isInternational(c) ? " · international" : ""} {c.booth ? `· booth ${c.booth}` : ""} <Pill s={c.status} />

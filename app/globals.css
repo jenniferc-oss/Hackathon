@@ -63,3 +63,11 @@ input[type=range]{width:100%}
 .confmap .pin{cursor:pointer}.confmap .pin:focus-visible{outline:none}.confmap .pin:focus-visible>circle:first-of-type{stroke:var(--blue);stroke-width:3}
 .confmap .devlab{fill:var(--ink)}.confmap .devtxt{fill:var(--bg)}
 .tog{display:inline-flex;gap:6px;align-items:center;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:36px;cursor:pointer}
+.brand.logo{display:flex;gap:10px;align-items:center}
+.brand.logo img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--line);flex:none}
+.flag{display:inline-block;flex:none;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.14);vertical-align:-2px}
+.ctry{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;font-weight:600}
+.fchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.fchip{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;border-radius:999px;padding:5px 6px 5px 8px;font-size:14px;font-weight:600;min-height:38px}
+.fchip:hover{border-color:var(--ink)}.fchip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.fchip small{color:var(--mut);font-weight:500}.fchip b{background:var(--soft);border-radius:999px;min-width:24px;padding:1px 7px;font-size:12px;text-align:center}
