@@ -1,5 +1,6 @@
 "use client";
 import { AddButton, EditButton, useData } from "../data-provider";
+import { ScanCardButton } from "../scan-card";
 import { todayIn } from "@/lib/domain/dates";
 import { LEAD_STAGES } from "@/lib/domain/types";
 import { fmtDate, money } from "@/lib/domain/format";
@@ -11,7 +12,7 @@ export function LeadsView() {
   const cname = (id?: string) => d.conferences.find((c) => c.id === id)?.short ?? "—";
   return (
     <>
-      <div className="row"><h1>Leads</h1><span className="sp" /><AddButton k="leads" label="Lead" defaults={{ stage: "New", type: "Clinic / hospital" }} /></div>
+      <div className="row"><h1>Leads</h1><span className="sp" /><ScanCardButton /><AddButton k="leads" label="Lead" defaults={{ stage: "New", type: "Clinic / hospital" }} /></div>
       <p className="sub">By stage. Families appear as reference codes only; contact details and eligibility stay in the CRM and the HIPAA-enabled form. Lead notes are not loaded into this app.</p>
       <div className="board">
         {LEAD_STAGES.map((s) => {

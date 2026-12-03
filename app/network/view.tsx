@@ -1,5 +1,6 @@
 "use client";
 import { AddButton, EditButton, useData } from "../data-provider";
+import { ScanCardButton } from "../scan-card";
 import { todayIn } from "@/lib/domain/dates";
 import { fmtDate } from "@/lib/domain/format";
 import { Pill } from "../ui";
@@ -11,7 +12,7 @@ export function NetworkView() {
   const cname = (id?: string) => d.conferences.find((c) => c.id === id)?.short ?? "—";
   return (
     <>
-      <div className="row"><h1>Network</h1><span className="sp" /><AddButton k="contacts" label="Contact" defaults={{ strength: "New" }} /></div>
+      <div className="row"><h1>Network</h1><span className="sp" /><ScanCardButton /><AddButton k="contacts" label="Contact" defaults={{ strength: "New" }} /></div>
       <p className="sub">Distributors, clinicians, researchers and funders met at events. Professional contacts only.</p>
       <div className="scroll"><table>
         <thead><tr><th>Contact</th><th>Organization</th><th>Category</th><th>Region</th><th>Met at</th><th>Strength</th><th>Next</th><th>Goal</th><th /></tr></thead>
