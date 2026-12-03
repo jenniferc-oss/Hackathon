@@ -20,7 +20,7 @@ Reads are cached for 60 s and throttled to Airtable's 5 requests/second.
 
 | Path | What it holds |
 |---|---|
-| `lib/domain/` | Pure, tested business rules: task templates and T-minus, promo schedule, booth kit, region inference, destination checklist, THEO/TRO device rule, device clashes, claims-pack assembly, impact maths, demo grid, booth screener, alerts |
+| `lib/domain/` | Pure, tested business rules: task templates and T-minus, promo schedule, booth kit, region inference, destination checklist, THEO/TRO device rule, device clashes, claims-pack assembly, itemised event costs and the trip budget calculator, impact and ROI (by event, by country, over time), demo grid, booth screener, alerts |
 | `lib/airtable/` | Table and field ids (`schema.ts`), record → domain mappers (`map.ts`), the server-only REST client (`client.ts`) |
 | `lib/data/` | `getDataset()` switches between Airtable and the synthetic sample |
 | `app/` | One route per module; all pages are server components except the screener and task checkboxes |
@@ -43,6 +43,10 @@ Reads are cached for 60 s and throttled to Airtable's 5 requests/second.
 
 - The Airtable Conferences table has no *kind* (conference / roadshow / opportunity) or *region* column
   yet, so every row is treated as a conference and the region is inferred from the city.
+- Itemised expenses, a country override on events, and the actual sale amount and close date on leads exist in
+  the app and the sample data, but not yet as Airtable columns or tables. Against Airtable, costs come from the
+  event record and won revenue from the lead's estimated value.
+- The trip budget calculator shows estimate lines but cannot save them until expenses are stored.
 - Settings (team, demo hours, transit days) are code defaults until a Settings table exists.
 - No sign-in or roles yet, and no audit log beyond Airtable's own record history. Add both before
   anyone other than the core team gets write access.
