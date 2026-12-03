@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { getDataset } from "@/lib/data";
+import { alerts } from "@/lib/domain/alerts";
+import { todayIn } from "@/lib/domain/dates";
+import { conferenceCost } from "@/lib/domain/impact";
+import { confRegion, deviceClashes } from "@/lib/domain/logistics";
+import { fmtDate, money } from "@/lib/domain/format";
+import { AlertRow, Kpi, Pill } from "./ui";
+
+export const dynamic = "force-dynamic";
+
+export default async function Overview() {
+  const d = await getDataset();
+  const today = todayIn();
+  const upcoming = d.conferences.filter((c) => c.status !== "Done" && c.end >= today);
+  const booked = upcoming.filter((c) => c.status === "Booked");
+  const due = alerts(d, today);
+  const open = d.leads.filter((l) => l.stage !== "Won" && l.stage !== "Lost");
+  const clashes = deviceClashes(d.devices, d.shipments, d.conferences);
+  const next = booked[0];
+  return (
+    <>
+      <h1>Season overview</h1>
+      <p className="sub">Every conference this season, what is due in the next week, and where the pipeline stands.</p>
+      <div className="kpis">
+        <Kpi n={upcoming.length} l="Upcoming events" />
+        <Kpi n={booked.length} l="Booked" />
+        <Kpi n={due.filter((a) => a.late).length} l="Overdue items" />
+        <Kpi n={money(open.reduce((s, l) => s + (l.value ?? 0), 0))} l="Open pipeline" />
+        <Kpi n={money(booked.reduce((s, c) => s + conferenceCost(c), 0))} l="Committed spend" />
+      </div>
+      {clashes.length > 0 && (
+        <p className="note warn">
+          Device clash: {clashes.map((c) => `${c.device} is on ${c.a} and ${c.b}`).join("; ")}.
+        </p>
+      )}
+      <div className="grid2">
+        <section>
+          <h2>Due in the next 7 days</h2>
+          <div className="list">{due.length ? due.slice(0, 15).map((a, i) => <AlertRow key={i} a={a} />) : <p className="note">Nothing due this week.</p>}</div>
+          {due.length > 15 && <p className="note">{due.length - 15} more on the checklist.</p>}
+        </section>
+        <section>
+          <h2>Upcoming</h2>
+          <div className="list">
+            {upcoming.map((c) => (
+              <Link key={c.id} href={`/conferences/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
+                <div className="row">
+                  <strong>{c.short}</strong>
+                  <span className="sp" />
+                  <Pill s={c.status} />
+                </div>
+                <div style={{ fontSize: 14, color: "var(--mut)" }}>
+                  {fmtDate(c.start)}–{fmtDate(c.end)} · {c.city} · {confRegion(c)}
+                  {c.id === next?.id ? " · next booked" : ""}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

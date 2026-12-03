@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import { addDays, daysBetween } from "@/lib/domain/dates";
+import { offsetDate, orderProgress, promoSchedule, tMinus, taskTemplateFor } from "@/lib/domain/schedule";
+import { boothKit, confRegion, destinationChecklist, deviceAllowed, deviceClashes, isInternational } from "@/lib/domain/logistics";
+import { assembleClaimsPack } from "@/lib/domain/claims";
+import { impact } from "@/lib/domain/impact";
+import { tasksByPerson } from "@/lib/domain/tasks";
+import { screenerVerdict, SCREENER_QUESTIONS } from "@/lib/domain/screener";
+import { demoGrid, doubleBookings, slotTimes } from "@/lib/domain/demos";
+import { alerts } from "@/lib/domain/alerts";
+import { fmtDate, money, tLabel } from "@/lib/domain/format";
+import { SAMPLE } from "@/lib/data/sample";
+import { DEFAULT_SETTINGS, type Conference } from "@/lib/domain/types";
+
+const conf = (o: Partial<Conference> = {}): Conference => ({ id: "c", short: "CSM", name: "CSM", start: "2027-02-04", end: "2027-02-06", city: "Philadelphia, PA", status: "Booked", lat: 39.9, lon: -75.1, ...o });
+
+describe("dates", () => {
+  it("adds days across month and year boundaries", () => {
+    expect(addDays("2027-02-04", -120)).toBe("2026-10-07");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+  });
+  it("counts days between dates", () => expect(daysBetween("2027-02-04", "2026-10-07")).toBe(-120));
+  it("rejects non-ISO input", () => expect(() => addDays("Feb 4", 1)).toThrow());
+});
+
+describe("task template and T-minus", () => {
+  it("counts negative offsets from the start and positive ones from the end", () => {
+    const c = conf();
+    expect(offsetDate(c, -1)).toBe("2027-02-03");
+    expect(offsetDate(c, 0)).toBe("2027-02-04");
+    expect(offsetDate(c, 1)).toBe("2027-02-07");
+  });
+  it("matches the Airtable T-minus formula on the seeded rows", () => {
+    // Airtable: "Confirm exhibitor registration & booth" for APTA CSM, due 2026-10-07 → -120
+    expect(tMinus({ due: "2026-10-07" }, { start: "2027-02-04" })).toBe(-120);
+    // Airtable: RESNA "Reserve demo device(s)…", due 2027-02-28, start 2027-04-29 → -60
+    expect(tMinus({ due: "2027-02-28" }, { start: "2027-04-29" })).toBe(-60);
+    expect(tMinus({}, { start: "2027-04-29" })).toBeNull();
+  });
+  it("uses the template for the event kind", () => {
+    expect(taskTemplateFor(conf())).toHaveLength(12);
+    expect(taskTemplateFor(conf({ kind: "Roadshow" }))).toHaveLength(14);
+    expect(taskTemplateFor(conf({ kind: "Opportunity" }))).toHaveLength(13);
+    expect(taskTemplateFor(conf())[0]).toMatchObject({ offset: -120, due: "2026-10-07", category: "Admin" });
+  });
+});
+
+describe("promo schedule", () => {
+  it("marks sent, late, soon and later steps", () => {
+    const s = promoSchedule(conf(), new Set([-90]), "2026-12-03");
+    expect(s.find((x) => x.offset === -90)?.state).toBe("sent");
+    expect(s.find((x) => x.offset === -60)).toMatchObject({ date: "2026-12-06", state: "soon" });
+    expect(s.find((x) => x.offset === 14)?.state).toBe("later");
+    expect(promoSchedule(conf(), new Set(), "2026-12-10").find((x) => x.offset === -60)?.state).toBe("late");
+  });
+});
+
+describe("order readiness", () => {
+  it("matches completed steps by name and ignores unknown names", () => {
+    const p = orderProgress("Distributor", ["NDA signed", "Territory & reimbursement assessment", "Something renamed"]);
+    expect(p).toMatchObject({ done: 2, total: 7, next: "Regulatory registration in territory" });
+  });
+  it("handles an unknown path", () => expect(orderProgress("Nope", [])).toMatchObject({ done: 0, total: 0 }));
+});
+
+describe("region and logistics rules", () => {
+  it("infers region from the city", () => {
+    expect(confRegion(conf())).toBe("United States (FDA)");
+    expect(confRegion(conf({ city: "Halifax, NS" }))).toBe("Canada (Health Canada)");
+    expect(confRegion(conf({ city: "Athens, Greece" }))).toBe("European Union (EU MDR)");
+    expect(confRegion(conf({ city: "Guadalajara, Mexico" }))).toBe("Mexico (COFEPRIS)");
+    expect(confRegion(conf({ city: "London" }))).toBe("United Kingdom (UKCA / MHRA)");
+    expect(confRegion(conf({ city: "Tokyo", name: "X" }))).toBe("Other / not set");
+    expect(confRegion(conf({ city: "Tokyo", region: "Canada (Health Canada)" }))).toBe("Canada (Health Canada)");
+  });
+  it("flags international events by coordinates", () => {
+    expect(isInternational(conf())).toBe(false);
+    expect(isInternational(conf({ lat: 37.98, lon: 23.73 }))).toBe(true);
+    expect(isInternational(conf({ lat: 20.67, lon: -103.35 }))).toBe(false); // north of 14°N counts as North America (prototype rule)
+  });
+  it("applies the THEO/TRO rule", () => {
+    expect(deviceAllowed({ type: "THEO" }, conf()).ok).toBe(true);
+    expect(deviceAllowed({ type: "TRO" }, conf()).ok).toBe(false);
+    expect(deviceAllowed({ type: "THEO" }, conf({ city: "Athens, Greece" })).reason).toMatch(/only allowed at US/);
+    expect(deviceAllowed({ type: "TRO" }, conf({ city: "Athens, Greece" })).ok).toBe(true);
+    expect(deviceAllowed({ type: "TRO" }, conf({ city: "Tokyo", name: "" })).reason).toMatch(/region first/);
+    expect(deviceAllowed({ type: "Booth" }, conf({ city: "Tokyo", name: "" })).ok).toBe(true);
+  });
+  it("finds device clashes on overlapping dates only", () => {
+    const a = conf({ id: "a", short: "A" }), b = conf({ id: "b", short: "B", start: "2027-02-06", end: "2027-02-08" }), z = conf({ id: "z", short: "Z", start: "2027-03-01", end: "2027-03-02" });
+    const dev = [{ id: "d", name: "THEO 1", type: "THEO" as const, bookedForId: "a" }];
+    expect(deviceClashes(dev, [{ id: "s", item: "x", deviceId: "d", conferenceId: "b", direction: "Outbound", status: "Packed" }], [a, b, z])).toEqual([{ device: "THEO 1", a: "A", b: "B" }]);
+    expect(deviceClashes(dev, [{ id: "s", item: "x", deviceId: "d", conferenceId: "z", direction: "Outbound", status: "Packed" }], [a, b, z])).toEqual([]);
+  });
+  it("builds the booth kit with transit from settings", () => {
+    const k = boothKit(conf(), DEFAULT_SETTINGS);
+    expect(k.ship[0].date).toBe(addDays("2027-02-04", -10));
+    expect(k.ship.at(-1)).toMatchObject({ direction: "Return", date: "2027-02-07" });
+    expect(k.print.every((p) => p.date === "2026-12-21")).toBe(true);
+    expect(boothKit(conf({ lat: 37.98, lon: 23.73 }), DEFAULT_SETTINGS).ship[0].date).toBe(addDays("2027-02-04", -21));
+  });
+  it("adds carnet and customs steps only away from the home region, and warns on open clearances", () => {
+    const us = destinationChecklist(conf(), [], [], DEFAULT_SETTINGS);
+    expect(us.map((x) => x.title).some((t) => t.includes("Carnet"))).toBe(true);
+    expect(us[0].warn).toBe(true);
+    const ca = destinationChecklist(conf({ city: "Toronto, ON" }), [{ id: "1", region: "Canada (Health Canada)", product: "Trexo Home", status: "Registered" }], ["THEO 1"], DEFAULT_SETTINGS);
+    expect(ca.some((x) => x.title.includes("Carnet"))).toBe(false);
+    expect(ca.some((x) => x.title.includes("signage"))).toBe(false);
+    expect(ca.find((x) => x.title.includes("serial"))).toMatchObject({ warn: false, note: "THEO 1" });
+    expect([...ca].map((x) => x.due)).toEqual([...ca.map((x) => x.due)].sort());
+  });
+});
+
+describe("claims pack", () => {
+  const c = conf();
+  const claims = [
+    { id: "1", claim: "A", jurisdiction: "United States (FDA)" as const, product: "Trexo Home" as const, literatureIds: ["l"], status: "RA approved" as const },
+    { id: "2", claim: "B", jurisdiction: "United States (FDA)" as const, product: "Trexo Plus" as const, literatureIds: [], status: "Sample (not approved)" as const },
+    { id: "3", claim: "C", jurisdiction: "United States (FDA)" as const, product: "Trexo Plus" as const, literatureIds: [], status: "Withdrawn" as const },
+    { id: "4", claim: "D", jurisdiction: "Canada (Health Canada)" as const, product: "Trexo Plus" as const, literatureIds: [], status: "RA approved" as const },
+  ];
+  it("keeps only the event's jurisdiction and drops withdrawn claims", () => {
+    const p = assembleClaimsPack(c, [], claims, [{ id: "l", title: "One-pager", docNo: "LIT-1", rev: "A" }], "2026-12-03");
+    expect(p.claims.map((x) => x.id)).toEqual(["1", "2"]);
+    expect(p.unapproved).toBe(1);
+    expect(p.text).toContain("Literature: One-pager (LIT-1 rev A)");
+    expect(p.text).toContain("Not an RA release");
+  });
+  it("refuses to export unapproved claims when required", () => {
+    const p = assembleClaimsPack(c, [], claims, [], "2026-12-03", { requireApproved: true });
+    expect(p.exportable).toBe(false);
+    expect(p.text).toBe("");
+  });
+  it("copies claim wording verbatim and never invents any", () => {
+    const p = assembleClaimsPack(c, [], claims, [], "2026-12-03");
+    for (const x of p.claims) expect(p.text).toContain(x.claim);
+  });
+});
+
+describe("impact", () => {
+  it("adds costs and weights the pipeline at 25%", () => {
+    const c = conf({ costRegistration: 1000, costBooth: 3000 });
+    const r = impact(c, [
+      { id: "1", name: "x", type: "", conferenceId: "c", stage: "Won", value: 2000 },
+      { id: "2", name: "y", type: "", conferenceId: "c", stage: "Proposal", value: 4000 },
+      { id: "3", name: "z", type: "", conferenceId: "c", stage: "Lost", value: 9999 },
+    ], [{ id: "b", ref: "D", conferenceId: "c", date: "", time: "", station: 1, status: "No-show" }], []);
+    expect(r).toMatchObject({ cost: 4000, leads: 3, won: 2000, pipeline: 4000, demos: 0 });
+    expect(r.weightedReturn).toBeCloseTo(0.75);
+    expect(r.costPerLead).toBeCloseTo(4000 / 3);
+  });
+  it("returns null ratios when there is no cost or no lead", () => {
+    expect(impact(conf(), [], [], [])).toMatchObject({ costPerLead: null, weightedReturn: null });
+  });
+});
+
+describe("tasks by person", () => {
+  it("groups open tasks in the window and adds Unassigned", () => {
+    const rows = tasksByPerson([
+      { id: "1", title: "a", due: "2026-12-01", owner: "Sam", done: false },
+      { id: "2", title: "b", due: "2026-12-05", owner: "Sam", done: true },
+      { id: "3", title: "c", due: "2027-06-01", owner: "Sam", done: false },
+      { id: "4", title: "d", due: "2026-12-04", done: false },
+    ], ["Sam", "Alex"], "2026-12-03");
+    expect(rows.find((r) => r.person === "Sam")?.tasks).toMatchObject([{ id: "1", overdue: true }]);
+    expect(rows.find((r) => r.person === "Unassigned")?.tasks).toHaveLength(1);
+  });
+});
+
+describe("booth screener (triage aid)", () => {
+  const all = (o: Record<string, string> = {}) => ({ age: "6–10", size: "Yes", stand: "Yes", contr: "No", surg: "No", hip: "No", seiz: "No", skin: "No", guard: "Yes", ...o });
+  it("waits for every answer", () => expect(screenerVerdict({ age: "6–10" })).toBeNull());
+  it("offers a slot when nothing is flagged", () => expect(screenerVerdict(all())?.kind).toBe("eligible"));
+  it("routes 'Not sure' and under-2 to the clinician", () => {
+    expect(screenerVerdict(all({ hip: "Not sure" }))?.kind).toBe("review");
+    expect(screenerVerdict(all({ age: "Under 2" }))?.kind).toBe("review");
+  });
+  it("declines on any ruling-out answer, adults, or no guardian", () => {
+    expect(screenerVerdict(all({ seiz: "Yes", hip: "Not sure" }))?.kind).toBe("decline");
+    expect(screenerVerdict(all({ age: "18+" }))?.kind).toBe("decline");
+    expect(screenerVerdict(all({ guard: "No" }))?.kind).toBe("decline");
+  });
+  it("asks nothing that identifies a person", () => {
+    for (const q of SCREENER_QUESTIONS) expect(q.text).not.toMatch(/name|birth|email|phone|address/i);
+  });
+});
+
+describe("demo grid", () => {
+  it("builds slots from settings", () => {
+    const t = slotTimes({ dayStart: "09:00", dayEnd: "10:00", slotMinutes: 30 });
+    expect(t).toEqual(["09:00", "09:30", "10:00"]);
+    expect(slotTimes({ dayStart: "00:00", dayEnd: "23:59", slotMinutes: 5 })).toHaveLength(40);
+  });
+  it("places live bookings and frees cancelled ones", () => {
+    const s = { ...DEFAULT_SETTINGS, dayStart: "10:00", dayEnd: "10:30" };
+    const g = demoGrid(conf({ end: "2027-02-04" }), [
+      { id: "1", ref: "D-1", conferenceId: "c", date: "2027-02-04", time: "10:00", station: 1, status: "Booked" },
+      { id: "2", ref: "D-2", conferenceId: "c", date: "2027-02-04", time: "10:30", station: 2, status: "Cancelled" },
+    ], s);
+    expect(g).toHaveLength(4);
+    expect(g.filter((x) => x.booking).map((x) => x.booking!.ref)).toEqual(["D-1"]);
+  });
+  it("detects double bookings", () => {
+    const b = { conferenceId: "c", date: "d", time: "t", station: 1, status: "Booked" as const };
+    expect(doubleBookings([{ id: "1", ref: "a", ...b }, { id: "2", ref: "b", ...b }, { id: "3", ref: "c", ...b, status: "Cancelled" }])).toHaveLength(1);
+  });
+});
+
+describe("alerts on the sample data", () => {
+  it("surfaces overdue tasks and promo steps due this week", () => {
+    const a = alerts(SAMPLE, "2026-12-03");
+    expect(a.length).toBeGreaterThan(0);
+    expect(a.some((x) => x.late)).toBe(true);
+    expect(a.some((x) => x.text.startsWith("Promo:") && x.text.includes("APTA CSM") && x.text.includes("Save-the-date"))).toBe(false); // sent
+    expect(a.some((x) => x.text.startsWith("Promo:") && x.text.includes("Abilities LA"))).toBe(true); // -45 step unsent
+    expect(a.map((x) => x.date)).toEqual([...a.map((x) => x.date)].sort());
+  });
+});
+
+describe("format", () => {
+  it("formats without the runtime locale", () => {
+    expect(fmtDate("2027-02-04")).toBe("Feb 4");
+    expect(fmtDate(undefined)).toBe("—");
+    expect(money(1234567.4)).toBe("$1,234,567");
+    expect(tLabel(-3)).toBe("T-3");
+    expect(tLabel(2)).toBe("T+2");
+  });
+});
