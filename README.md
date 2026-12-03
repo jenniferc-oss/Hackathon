@@ -37,7 +37,8 @@ Reads are cached for 60 s and throttled to Airtable's 5 requests/second.
   writes claim wording. Promotional output still goes through the advertising review in the QMS.
 - **The booth screener is a triage aid, not a clinical tool.** It decides whether to offer a demo slot,
   flag the on-site clinician, or decline; it stores nothing.
-- **Writes are opt-in.** The only write is ticking a task done, and only with `AIRTABLE_WRITES=1`.
+- **Writes are opt-in.** The only write to Airtable is ticking a task done, and only with `AIRTABLE_WRITES=1`.
+- **Edits stay in the browser.** Adding, editing and deleting records (and settings) works on top of the sample data or a read-only base, saved in that viewer's `localStorage` (`ccc-edits-v1`). Nobody else sees them; Setup and the banner have a Reset. Forms have no notes fields, families are reference codes only, and text that looks like a phone number, email, date of birth, record number, health or gait detail is refused.
 
 ## Known gaps
 

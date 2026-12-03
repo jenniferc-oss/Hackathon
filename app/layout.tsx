@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
-import { Nav } from "./nav";
 import { cookies } from "next/headers";
+import { Nav } from "./nav";
+import { DataProvider } from "./data-provider";
+import { EditBanner } from "./edit-banner";
+import { GlobalSearch } from "./global-search";
 import { dataSource, getDataset, writesEnabled } from "@/lib/data";
-import { alerts } from "@/lib/domain/alerts";
-import { todayIn } from "@/lib/domain/dates";
 import { asDept, DEPT_COOKIE } from "@/lib/domain/departments";
 import "./globals.css";
 
@@ -14,18 +15,22 @@ export const metadata: Metadata = { title: "Conference Command Center", descript
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const src = dataSource();
+  const writes = writesEnabled();
   const dept = asDept(decodeURIComponent((await cookies()).get(DEPT_COOKIE)?.value ?? ""));
-  const due = alerts(await getDataset(), todayIn()).filter((a) => !dept || a.dept === dept).length;
+  const base = await getDataset();
   return (
     <html lang="en" className={figtree.variable}>
       <body>
-        <div className="app">
-          <Nav dept={dept} alertCount={due} mode={src === "airtable" ? (writesEnabled() ? "Airtable (live, writes on)" : "Airtable (live, read only)") : "Sample data (synthetic)"} />
-          <main>
-            {src === "sample" && <div className="banner">Showing synthetic sample data. Set DATA_SOURCE=airtable to read the base.</div>}
-            {children}
-          </main>
-        </div>
+        <DataProvider base={base} source={src} writes={writes}>
+          <div className="app">
+            <Nav dept={dept} mode={src === "airtable" ? (writes ? "Airtable (live, writes on)" : "Airtable (live, read only)") : "Sample data (synthetic)"} />
+            <main>
+              <EditBanner />
+              {children}
+            </main>
+          </div>
+          <GlobalSearch />
+        </DataProvider>
       </body>
     </html>
   );

@@ -1,3 +1,6 @@
+import { searchIndex, searchRun } from "@/lib/domain/search";
+import { applyOverlay, editCount, emptyOverlay, parseOverlay, withDelete, withUpsert } from "@/lib/domain/overlay";
+import { phiFlag, validate } from "@/lib/domain/forms";
 import { consentFolder, consentGaps, consentOk, eventStats, nextSends, splitByKind } from "@/lib/domain/events";
 import { DEPTS, asDept, deptKpis, sharedFor } from "@/lib/domain/departments";
 import { byCountry, countryCode, confCountry } from "@/lib/domain/countries";
@@ -390,5 +393,71 @@ describe("roadshows, opportunities, promo and consent", () => {
   it("names folders year-event / ref and finds posts waiting on consent", () => {
     expect(consentFolder(SAMPLE.consents[0], SAMPLE.conferences)).toBe("2026-aap-2026/M-0101");
     expect(consentGaps(SAMPLE.social, SAMPLE.consents, T).map((x) => x.id)).toEqual(["soc-ballgame-0"]);
+  });
+});
+
+describe("browser edits overlay", () => {
+  it("adds, replaces and deletes records without touching the base", () => {
+    let o = emptyOverlay();
+    o = withUpsert(o, "tasks", { ...SAMPLE.tasks[0], done: !SAMPLE.tasks[0].done } as never);
+    o = withUpsert(o, "tasks", { id: "new-1", title: "New task", done: false } as never);
+    o = withDelete(o, "leads", SAMPLE.leads[0].id);
+    const d = applyOverlay(SAMPLE, o);
+    expect(d.tasks).toHaveLength(SAMPLE.tasks.length + 1);
+    expect(d.tasks[0].done).toBe(!SAMPLE.tasks[0].done);
+    expect(d.leads.some((l) => l.id === SAMPLE.leads[0].id)).toBe(false);
+    expect(SAMPLE.leads.some((l) => l.id === SAMPLE.leads[0].id)).toBe(true);
+    expect(editCount(o)).toBe(3);
+  });
+  it("deleting a record added in this browser removes it", () => {
+    let o = withUpsert(emptyOverlay(), "devices", { id: "x", name: "THEO 9", type: "THEO" } as never);
+    o = withDelete(o, "devices", "x");
+    expect(applyOverlay(SAMPLE, o).devices.some((x) => x.id === "x")).toBe(false);
+  });
+  it("keeps conferences in date order and ignores bad stored data", () => {
+    const o = withUpsert(emptyOverlay(), "conferences", { ...SAMPLE.conferences[0], id: "early", start: "2020-01-01", end: "2020-01-02" } as never);
+    expect(applyOverlay(SAMPLE, o).conferences[0].id).toBe("early");
+    expect(parseOverlay("{not json")).toEqual(emptyOverlay());
+    expect(parseOverlay(null)).toEqual(emptyOverlay());
+  });
+});
+
+describe("form guardrails", () => {
+  it("flags text that looks like patient details", () => {
+    expect(phiFlag("call 416 555 0199")).toBe("a phone number");
+    expect(phiFlag("parent@example.com")).toBe("an email address");
+    expect(phiFlag("DOB 2015-03-02")).toBe("a date of birth");
+    expect(phiFlag("diagnosed with spastic diplegia")).toBe("health details");
+    expect(phiFlag("walking speed improved")).toBe("walking or gait data");
+    expect(phiFlag("Booth banner, 2 m")).toBe("");
+  });
+  it("requires fields and reference codes", () => {
+    expect(validate("tasks", {}).title).toBe("Required");
+    expect(validate("leads", { name: "Jane Smith", type: "Family (ref only)", stage: "New" }).name).toMatch(/reference code/);
+    expect(validate("leads", { name: "Family ref F-0177", type: "Family (ref only)", stage: "New" })).toEqual({});
+    expect(validate("consents", { ref: "Jane" }).ref).toMatch(/M-0142/);
+    expect(validate("conferences", { kind: "Conference", short: "X", name: "X", start: "2027-01-02", end: "2027-01-01", city: "Denver, CO", status: "Planned" }).end).toBeTruthy();
+    expect(validate("conferences", { kind: "Conference", short: "X", name: "X", start: "2027-01-01", end: "2027-01-02", city: "Denver, CO", status: "Planned", website: "http://x" }).website).toBeTruthy();
+  });
+  it("ignores fields hidden for this kind of event", () => {
+    expect(validate("conferences", { kind: "Conference", short: "X", name: "X", start: "2027-01-01", end: "2027-01-02", city: "Denver, CO", status: "Planned", familyRef: "bad" })).toEqual({});
+  });
+});
+
+describe("global search", () => {
+  const items = searchIndex(SAMPLE, { "/leads": ["Sales & CRM", "Leads by stage"] });
+  it("lists pages for an empty query", () => {
+    expect(searchRun(items, "").map((x) => x.title)).toEqual(["Sales & CRM"]);
+  });
+  it("needs every word to match and groups results", () => {
+    const r = searchRun(items, "apta booked");
+    expect(r[0].group).toBe("Conferences & events");
+    expect(r[0].title).toBe("APTA CSM");
+    expect(searchRun(items, "greece").some((x) => x.title === "EACD")).toBe(true);
+    expect(searchRun(items, "zzzz")).toEqual([]);
+  });
+  it("links records to their edit form", () => {
+    const t = searchRun(items, SAMPLE.leads[0].name.split(" ")[0]).find((x) => x.group === "Leads")!;
+    expect(t.edit).toEqual({ k: "leads", id: SAMPLE.leads[0].id });
   });
 });

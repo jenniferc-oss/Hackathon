@@ -3,6 +3,8 @@
 // date order), dashed routes from home base to upcoming events, and where each device is. Ported from the prototype.
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { confCountry, countryName } from "@/lib/domain/countries";
+import { confRegion } from "@/lib/domain/logistics";
 import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
@@ -19,6 +21,7 @@ export function ConferenceMap({ conferences, devices, today }: { conferences: Co
   const [view, setView] = useState<MapView>("na");
   const [show, setShow] = useState<Set<DeviceType>>(() => new Set(DEVICE_TYPES));
   const [pick, setPick] = useState<string>("");
+  const [q, setQ] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 900, h: 420 });
   useEffect(() => {
@@ -39,6 +42,13 @@ export function ConferenceMap({ conferences, devices, today }: { conferences: Co
   const home = projection([HOME.lon, HOME.lat]);
   const inView = (p: [number, number] | null): p is [number, number] => !!p && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H;
   const picked = all.find((c) => c.id === pick);
+  const match = (c: Conference) => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const k = confCountry(c);
+    const hay = [c.city, c.venue, c.short, c.name, c.audience, confRegion(c), k ? countryName(k) : ""].join(" ").toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+  const shown = q ? all.filter(match) : all;
 
   return (
     <>
@@ -46,6 +56,15 @@ export function ConferenceMap({ conferences, devices, today }: { conferences: Co
         {(Object.keys(MAP_VIEWS) as MapView[]).map((k) => (
           <button key={k} className={`sm ${view === k ? "pri" : ""}`} aria-pressed={view === k} onClick={() => setView(k)}>{MAP_VIEWS[k].label}</button>
         ))}
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search city, country or event…"
+          aria-label="Search the map by city, country or event"
+          style={{ flex: 1, minWidth: 180, maxWidth: 320, font: "inherit", fontSize: 15, padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 8, background: "var(--card)", color: "var(--ink)", minHeight: 36 }}
+        />
+        {q && <><span style={{ fontSize: 14, color: "var(--mut)" }}>{shown.length} of {all.length} match</span><button className="sm" onClick={() => setQ("")}>Clear</button></>}
         <span className="sp" />
         <span style={{ fontSize: 14, color: "var(--mut)" }}>Show on map:</span>
         {DEVICE_TYPES.map((t) => (
@@ -60,7 +79,7 @@ export function ConferenceMap({ conferences, devices, today }: { conferences: Co
           <rect width={W} height={H} className="sea" />
           <path d={path(GRATICULE) ?? undefined} fill="none" stroke="currentColor" opacity={0.08} />
           <path d={path(LAND) ?? undefined} className="land" />
-          {all.filter((c) => c.status !== "Done" && c.end >= today && c.lat != null && c.lon != null).map((c) => (
+          {shown.filter((c) => c.status !== "Done" && c.end >= today && c.lat != null && c.lon != null).map((c) => (
             <path key={`r-${c.id}`} d={path({ type: "LineString", coordinates: [[HOME.lon, HOME.lat], [c.lon!, c.lat!]] }) ?? undefined} fill="none" stroke="#0a5cff" strokeWidth={1.5} strokeDasharray="4 4" opacity={0.55} />
           ))}
           {inView(home) && (
@@ -70,7 +89,7 @@ export function ConferenceMap({ conferences, devices, today }: { conferences: Co
             </g>
           )}
           {/* The picked station is drawn last so it sits on top of any neighbours it overlaps. */}
-          {all.map((c, i) => [c, i] as const).sort(([a], [b]) => Number(a.id === pick) - Number(b.id === pick)).map(([c, i]) => {
+          {all.map((c, i) => [c, i] as const).filter(([c]) => !q || match(c)).sort(([a], [b]) => Number(a.id === pick) - Number(b.id === pick)).map(([c, i]) => {
             if (c.lat == null || c.lon == null) return null;
             const p = projection([c.lon, c.lat]);
             if (!inView(p)) return null;

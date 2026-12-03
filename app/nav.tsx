@@ -4,11 +4,17 @@ import { usePathname } from "next/navigation";
 import { DEPTS, sharedFor } from "@/lib/domain/departments";
 import type { Department } from "@/lib/domain/types";
 import { DeptPicker } from "./dept-picker";
+import { useData } from "./data-provider";
+import { alerts } from "@/lib/domain/alerts";
+import { useSearch, SEARCH_ICON } from "./global-search";
 import { EVENT_SUBTABS, TABS } from "@/lib/domain/departments";
 
 
-export function Nav({ mode, dept, alertCount }: { mode: string; dept: Department | ""; alertCount: number }) {
+export function Nav({ mode, dept }: { mode: string; dept: Department | "" }) {
   const path = usePathname();
+  const { d, today } = useData();
+  const alertCount = alerts(d, today).filter((a) => !dept || a.dept === dept).length;
+  const { openSearch } = useSearch();
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const tabs = dept ? DEPTS[dept].tabs : [];
   const link = (href: string, label = TABS[href][0], tip = TABS[href][1]) => (
@@ -28,6 +34,11 @@ export function Nav({ mode, dept, alertCount }: { mode: string; dept: Department
           Conference Command Center<small>Trexo events team</small>
         </span>
       </div>
+      <button type="button" className="navsearch" onClick={openSearch}>
+        {SEARCH_ICON}
+        <span>Search</span>
+        <kbd>Ctrl K</kbd>
+      </button>
       <DeptPicker value={dept} />
       {dept ? (
         <>

@@ -90,15 +90,15 @@ function buildSample(): Dataset {
     ] as const
   ).map(([o, platform, title], i) => {
     const date = addDays("2027-02-04", o);
-    return { id: `soc-csm27-${i}`, title, conferenceId: "csm27", platform, date, time: o === 0 ? "10:00" : "12:00", owner: "Priya", status: date < "2027-01-01" ? "Drafted" : "Idea" };
+    return { id: `soc-csm27-${i}`, title, conferenceId: "csm27", platform, date, time: o === 0 ? "10:00" : "12:00", owner: "Mobeen", status: date < "2027-01-01" ? "Drafted" : "Idea" };
   });
   social.push(
-    { id: "soc-aap26-0", title: "Live from the booth: come say hello", conferenceId: "aap26", platform: "LinkedIn", date: "2026-10-02", owner: "Priya", status: "Posted", impressions: 4120, engagements: 205, clicks: 82 },
-    { id: "soc-aap26-1", title: "Thank you AAP 2026: recap and what is next", conferenceId: "aap26", platform: "LinkedIn", date: "2026-10-08", owner: "Priya", status: "Posted", impressions: 3060, engagements: 184, clicks: 74 },
+    { id: "soc-aap26-0", title: "Live from the booth: come say hello", conferenceId: "aap26", platform: "LinkedIn", date: "2026-10-02", owner: "Mobeen", status: "Posted", impressions: 4120, engagements: 205, clicks: 82 },
+    { id: "soc-aap26-1", title: "Thank you AAP 2026: recap and what is next", conferenceId: "aap26", platform: "LinkedIn", date: "2026-10-08", owner: "Mobeen", status: "Posted", impressions: 3060, engagements: 184, clicks: 74 },
   );
 
   social[social.findIndex((x) => x.id === "soc-aap26-0")].consentRef = "M-0101";
-  social.push({ id: "soc-ballgame-0", title: "Reel: accessibility night at the ball park", conferenceId: "op-ballgame27", platform: "Instagram", date: "2027-04-03", owner: "Priya", status: "Drafted", consentRef: "M-0103" });
+  social.push({ id: "soc-ballgame-0", title: "Reel: accessibility night at the ball park", conferenceId: "op-ballgame27", platform: "Instagram", date: "2027-04-03", owner: "Mobeen", status: "Drafted", consentRef: "M-0103" });
 
   // Media consent by reference code only: no names, forms or footage (those stay in the approved system).
   const consents: ConsentRecord[] = [
@@ -113,16 +113,16 @@ function buildSample(): Dataset {
     conferences: SAMPLE_CONFERENCES,
     tasks,
     leads: [
-      { id: "lead-northfield", name: "Northfield Pediatric Rehab — PT lead", type: "Clinic / hospital", conferenceId: "aap26", stage: "Proposal", value: 68000, next: "2026-12-08", owner: "Priya" },
-      { id: "lead-iberia", name: "Iberia MedSupply", type: "Distributor", conferenceId: "eacd26", stage: "Demo done", value: 150000, next: "2026-12-15", owner: "Sam" },
-      { id: "lead-osei", name: "University CP lab (research)", type: "Researcher", conferenceId: "aap26", stage: "Contacted", value: 45000, next: "2026-12-01", owner: "Alex" },
-      { id: "lead-f0142", name: "Family ref F-0142", type: "Family (ref only)", conferenceId: "cpa26", stage: "Won", value: 32000, owner: "Jordan" },
-      { id: "lead-coastal", name: "Coastal Children’s Hospital — OT dept", type: "Clinic / hospital", conferenceId: "cpa26", stage: "Won", value: 70000, owner: "Priya" },
-      { id: "lead-nordic", name: "Nordic Rehab Partners", type: "Distributor", conferenceId: "eacd26", stage: "New", value: 120000, next: "2026-12-10", owner: "Sam" },
-      { id: "lead-prairie", name: "Prairie Therapy Group", type: "Clinic / hospital", conferenceId: "cpa26", stage: "Lost", value: 40000, owner: "Alex" },
-      { id: "lead-f0177", name: "Family ref F-0177", type: "Family (ref only)", conferenceId: "aap26", stage: "Demo done", value: 32000, next: "2026-12-05", owner: "Jordan" },
-      { id: "lead-hellas", name: "Hellas Mobility", type: "Distributor", conferenceId: "eacd26", stage: "Contacted", value: 90000, next: "2026-12-20", owner: "Sam" },
-      { id: "lead-physiatry", name: "Children’s rehab network (physiatry)", type: "Clinician", conferenceId: "aap26", stage: "Proposal", value: 30000, next: "2026-12-11", owner: "Alex" },
+      { id: "lead-northfield", name: "Northfield Pediatric Rehab — PT lead", type: "Clinic / hospital", conferenceId: "aap26", stage: "Proposal", value: 68000, next: "2026-12-08", owner: "Mobeen" },
+      { id: "lead-iberia", name: "Iberia MedSupply", type: "Distributor", conferenceId: "eacd26", stage: "Demo done", value: 150000, next: "2026-12-15", owner: "Srishti" },
+      { id: "lead-osei", name: "University CP lab (research)", type: "Researcher", conferenceId: "aap26", stage: "Contacted", value: 45000, next: "2026-12-01", owner: "Bayne" },
+      { id: "lead-f0142", name: "Family ref F-0142", type: "Family (ref only)", conferenceId: "cpa26", stage: "Won", value: 32000, owner: "Jenn C." },
+      { id: "lead-coastal", name: "Coastal Children’s Hospital — OT dept", type: "Clinic / hospital", conferenceId: "cpa26", stage: "Won", value: 70000, owner: "Mobeen" },
+      { id: "lead-nordic", name: "Nordic Rehab Partners", type: "Distributor", conferenceId: "eacd26", stage: "New", value: 120000, next: "2026-12-10", owner: "Srishti" },
+      { id: "lead-prairie", name: "Prairie Therapy Group", type: "Clinic / hospital", conferenceId: "cpa26", stage: "Lost", value: 40000, owner: "Bayne" },
+      { id: "lead-f0177", name: "Family ref F-0177", type: "Family (ref only)", conferenceId: "aap26", stage: "Demo done", value: 32000, next: "2026-12-05", owner: "Jenn C." },
+      { id: "lead-hellas", name: "Hellas Mobility", type: "Distributor", conferenceId: "eacd26", stage: "Contacted", value: 90000, next: "2026-12-20", owner: "Srishti" },
+      { id: "lead-physiatry", name: "Children’s rehab network (physiatry)", type: "Clinician", conferenceId: "aap26", stage: "Proposal", value: 30000, next: "2026-12-11", owner: "Bayne" },
     ],
     contacts: [
       { id: "net-1", name: "Commercial director", role: "Commercial director", org: "Iberia MedSupply", category: "Distributor", region: "Spain / Portugal", conferenceId: "eacd26", strength: "Warm", next: "2026-12-15", goal: "Sign distribution agreement by Q2" },
@@ -170,9 +170,9 @@ function buildSample(): Dataset {
     promoSends: PROMO_SCHEDULE.filter(([o]) => o === -90 || o === -60).map(([o]) => ({ id: `csm27|${o}`, conferenceId: "csm27", offset: o, sent: true })),
     social,
     orders: [
-      { id: "ord-northfield", leadId: "lead-northfield", path: "Clinic / hospital", completed: ["Decision-maker and budget holder identified", "Clinical evaluation or trial period", "Vendor registration / procurement forms"], owner: "Priya" },
-      { id: "ord-iberia", leadId: "lead-iberia", path: "Distributor", completed: ["NDA signed", "Territory & reimbursement assessment"], owner: "Sam" },
-      { id: "ord-f0177", leadId: "lead-f0177", path: "Family via clinic", completed: [], owner: "Jordan" },
+      { id: "ord-northfield", leadId: "lead-northfield", path: "Clinic / hospital", completed: ["Decision-maker and budget holder identified", "Clinical evaluation or trial period", "Vendor registration / procurement forms"], owner: "Mobeen" },
+      { id: "ord-iberia", leadId: "lead-iberia", path: "Distributor", completed: ["NDA signed", "Territory & reimbursement assessment"], owner: "Srishti" },
+      { id: "ord-f0177", leadId: "lead-f0177", path: "Family via clinic", completed: [], owner: "Jenn C." },
     ],
     expenses: SAMPLE_EXPENSES,
     settings: DEFAULT_SETTINGS,

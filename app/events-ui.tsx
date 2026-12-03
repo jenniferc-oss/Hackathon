@@ -7,6 +7,7 @@ import { fmtDateYear } from "@/lib/domain/format";
 import { confCountry } from "@/lib/domain/countries";
 import { Flag } from "./flag";
 import { Pill } from "./ui";
+import { EditButton } from "./data-provider";
 
 const SEG: [string, string][] = [["/events", "All"], ["/conferences", "Conferences"], ["/roadshows", "Roadshows"], ["/opportunities", "Other opportunities"]];
 
@@ -29,6 +30,7 @@ export function EventCard({ c, d, today, children }: { c: Conference; d: Dataset
         <Pill s={c.status} />
         <span className="sp" />
         {isLive(c, today) && <span style={{ fontSize: 14, color: "var(--mut)" }}>{daysBetween(today, c.start)} days away</span>}
+        <EditButton k="conferences" id={c.id} />
       </div>
       <div style={{ fontSize: 14 }}>
         {c.name}

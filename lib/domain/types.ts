@@ -279,7 +279,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  team: ["Alex", "Priya", "Sam", "Jordan"],
+  team: ["Bayne", "Mobeen", "Srishti", "Jenn C."],
   stations: 2,
   slotMinutes: 30,
   dayStart: "09:00",
