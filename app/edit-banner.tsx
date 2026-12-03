@@ -13,6 +13,15 @@ export function EditBanner() {
           {sync.error ? ` Not saved to Airtable yet: ${sync.error}` : ""}
         </span>
         {sync.error ? <button type="button" className="sm" onClick={sync.retry}>Retry</button> : null}
+        {sync.stray ? (
+          <>
+            <span>
+              {" "}{sync.stray} earlier change{sync.stray === 1 ? " is" : "s are"} only in this browser, from before Airtable sync was on.
+            </span>
+            <button type="button" className="sm" onClick={sync.sendStray} title="Sends changes to records that are in the base and any new records. Changes to sample data are dropped.">Send to Airtable</button>
+            <button type="button" className="sm" onClick={() => confirm("Throw away the earlier changes kept only in this browser?") && sync.discardStray()}>Discard</button>
+          </>
+        ) : null}
       </div>
     );
   }

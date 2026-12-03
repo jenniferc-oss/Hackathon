@@ -6,7 +6,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { syncDelete, syncSave } from "./actions";
-import { markSynced, pkey, reconcile, type Pending, type PendingMap } from "@/lib/domain/sync";
+import { dropEdits, markSynced, pkey, reconcile, strays, type Pending, type PendingMap } from "@/lib/domain/sync";
+import { syncable } from "@/lib/airtable/write";
 import { applyOverlay, editCount, emptyOverlay, newId, parseOverlay, withDelete, withUpsert, type Coll, type Overlay } from "@/lib/domain/overlay";
 import { todayIn } from "@/lib/domain/dates";
 import type { Dataset, Settings } from "@/lib/domain/types";
@@ -26,7 +27,15 @@ interface Api {
   writes: boolean; // Airtable writes on: every edit goes to the base
   edits: number;
   /** Edits not yet in Airtable, and the last error if a write failed. */
-  sync: { waiting: number; error?: string; retry: () => void };
+  sync: {
+    waiting: number;
+    error?: string;
+    retry: () => void;
+    /** Edits made in this browser before writes were on: not in Airtable. */
+    stray: number;
+    sendStray: () => void;
+    discardStray: () => void;
+  };
   save: (k: Coll, rec: { id?: string } & Record<string, unknown>) => string;
   remove: (k: Coll, id: string) => void;
   saveSettings: (s: Partial<Settings>) => void;
@@ -132,6 +141,25 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
   }, [setPending, pump]);
 
   const d = useMemo(() => applyOverlay(base, ov), [base, ov]);
+  const stray = useMemo(() => (live && ready ? strays(base, ov, pending, syncable) : []), [live, ready, base, ov, pending]);
+
+  /** Send earlier browser-only edits to Airtable now (they count as made now); drop the ones that can't go. */
+  const sendStray = useCallback(() => {
+    const list = strays(base, ovRef.current, pendRef.current, syncable);
+    commit((o) => dropEdits(o, list.filter((s) => !s.sendable)));
+    const now = Date.now();
+    const next = { ...pendRef.current };
+    for (const s of list.filter((x) => x.sendable)) {
+      const prev = ((base as unknown as Record<string, { id: string }[]>)[s.coll] ?? []).find((r) => r.id === s.id) as Record<string, unknown> | undefined;
+      next[pkey(s.coll, s.id)] = { coll: s.coll, id: s.id, op: s.op, at: now, prev: s.op === "save" ? prev : undefined };
+    }
+    setPending(next);
+    void pump();
+  }, [base, commit, setPending, pump]);
+
+  const discardStray = useCallback(() => {
+    commit((o) => dropEdits(o, strays(base, o, pendRef.current, syncable)));
+  }, [base, commit]);
 
   const api = useMemo<Api>(() => ({
     d,
@@ -164,13 +192,16 @@ export function DataProvider({ base, source, writes, children }: { base: Dataset
         setPending(r);
         void pump();
       },
+      stray: stray.length,
+      sendStray,
+      discardStray,
     },
     openForm: (k, id, defaults) => {
       const list = (d as unknown as Record<string, { id: string }[]>)[k] ?? [];
       const rec = id ? list.find((r) => r.id === id) : undefined;
       setForm({ coll: k, rec: { ...(rec ?? defaults ?? {}) }, isNew: !rec });
     },
-  }), [d, ready, source, writes, ov, commit, live, queue, pending, setPending, pump]);
+  }), [d, ready, source, writes, ov, commit, live, queue, pending, setPending, pump, stray, sendStray, discardStray]);
 
   return (
     <Ctx.Provider value={api}>

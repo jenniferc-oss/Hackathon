@@ -82,3 +82,26 @@ describe("most recent edit wins", () => {
     expect(r.overlay.deleted.leads).toEqual([]);
   });
 });
+
+describe("edits made before writes were on", () => {
+  it("finds browser-only edits, marks which can go to Airtable, and can drop them", async () => {
+    const { strays, dropEdits } = await import("@/lib/domain/sync");
+    const { syncable } = await import("@/lib/airtable/write");
+    const { newId } = await import("@/lib/domain/overlay");
+    const base = { ...SAMPLE, tasks: [{ ...SAMPLE.tasks[0], id: REC }] } as Dataset;
+    const fresh = newId("tasks");
+    let o = withUpsert(emptyOverlay(), "tasks", { ...base.tasks[0], title: "Changed" } as { id: string });
+    o = withUpsert(o, "tasks", { ...base.tasks[0], id: fresh, title: "New" } as { id: string });
+    o = withUpsert(o, "tasks", { ...base.tasks[0], id: "t-sample-1", title: "Sample edit" } as { id: string });
+    o = withDelete(o, "leads", "recLLLLLLLLLLLLLL");
+    const pend: PendingMap = {};
+    const s = strays(base, o, pend, syncable);
+    const by = Object.fromEntries(s.map((x) => [x.id, x.sendable]));
+    expect(by).toEqual({ [REC]: true, [fresh]: true, "t-sample-1": false, recLLLLLLLLLLLLLL: false });
+    // Already queued edits are not strays.
+    pend[pkey("tasks", REC)] = { coll: "tasks", id: REC, op: "save", at: 1 };
+    expect(strays(base, o, pend, syncable).map((x) => x.id)).not.toContain(REC);
+    const cleared = dropEdits(o, s);
+    expect(strays(base, cleared, {}, syncable)).toEqual([]);
+  });
+});
