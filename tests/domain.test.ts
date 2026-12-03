@@ -1,15 +1,23 @@
+import { searchIndex, searchRun } from "@/lib/domain/search";
+import { applyOverlay, editCount, emptyOverlay, parseOverlay, withDelete, withUpsert } from "@/lib/domain/overlay";
+import { phiFlag, validate } from "@/lib/domain/forms";
+import { consentFolder, consentGaps, consentOk, eventStats, nextSends, splitByKind } from "@/lib/domain/events";
+import { DEPTS, asDept, deptKpis, sharedFor } from "@/lib/domain/departments";
+import { byCountry, countryCode, confCountry } from "@/lib/domain/countries";
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "@/lib/domain/dates";
 import { offsetDate, orderProgress, promoSchedule, tMinus, taskTemplateFor } from "@/lib/domain/schedule";
 import { boothKit, confRegion, destinationChecklist, deviceAllowed, deviceClashes, isInternational } from "@/lib/domain/logistics";
 import { assembleClaimsPack } from "@/lib/domain/claims";
-import { impact } from "@/lib/domain/impact";
+import { impact, impactByCountry, roiAsOf, roiMonths } from "@/lib/domain/impact";
+import { COST_GROUPS, costOf, countryOf, groupSum, lineAmount, tripBudget } from "@/lib/domain/costs";
 import { tasksByPerson } from "@/lib/domain/tasks";
 import { screenerVerdict, SCREENER_QUESTIONS } from "@/lib/domain/screener";
 import { demoGrid, doubleBookings, slotTimes } from "@/lib/domain/demos";
 import { alerts } from "@/lib/domain/alerts";
-import { fmtDate, money, tLabel } from "@/lib/domain/format";
+import { fmtDate, monthYear, money, pct, tLabel, times } from "@/lib/domain/format";
 import { SAMPLE } from "@/lib/data/sample";
+import { devicePins } from "@/lib/domain/places";
 import { DEFAULT_SETTINGS, type Conference } from "@/lib/domain/types";
 
 const conf = (o: Partial<Conference> = {}): Conference => ({ id: "c", short: "CSM", name: "CSM", start: "2027-02-04", end: "2027-02-06", city: "Philadelphia, PA", status: "Booked", lat: 39.9, lon: -75.1, ...o });
@@ -139,19 +147,73 @@ describe("claims pack", () => {
 });
 
 describe("impact", () => {
-  it("adds costs and weights the pipeline at 25%", () => {
-    const c = conf({ costRegistration: 1000, costBooth: 3000 });
-    const r = impact(c, [
-      { id: "1", name: "x", type: "", conferenceId: "c", stage: "Won", value: 2000 },
-      { id: "2", name: "y", type: "", conferenceId: "c", stage: "Proposal", value: 4000 },
-      { id: "3", name: "z", type: "", conferenceId: "c", stage: "Lost", value: 9999 },
-    ], [{ id: "b", ref: "D", conferenceId: "c", date: "", time: "", station: 1, status: "No-show" }], []);
-    expect(r).toMatchObject({ cost: 4000, leads: 3, won: 2000, pipeline: 4000, demos: 0 });
-    expect(r.weightedReturn).toBeCloseTo(0.75);
-    expect(r.costPerLead).toBeCloseTo(4000 / 3);
+  const leads = [
+    { id: "1", name: "x", type: "", conferenceId: "c", stage: "Won" as const, value: 2000, sale: 2500 },
+    { id: "2", name: "y", type: "", conferenceId: "c", stage: "Proposal" as const, value: 4000 },
+    { id: "3", name: "z", type: "", conferenceId: "c", stage: "Lost" as const, value: 9999 },
+    { id: "4", name: "w", type: "", conferenceId: "c", stage: "Won" as const, value: 1500 },
+  ];
+  const noShow = [{ id: "b", ref: "D", conferenceId: "c", date: "", time: "", station: 1, status: "No-show" as const }];
+  it("uses the sale amount, falls back to value, and leaves pipeline out of ROI", () => {
+    const r = impact(conf({ costRegistration: 1000, costBooth: 3000, badgeScans: 200 }), { leads, bookings: noShow, contacts: [], expenses: [] });
+    expect(r).toMatchObject({ cost: 4000, leads: 4, salesWon: 2, won: 4000, pipeline: 4000, demos: 0, scans: 200 });
+    expect(r.roi).toBeCloseTo(1);
+    expect(r.conversion).toBeCloseTo(0.5);
+    expect(r.costPerSale).toBe(2000);
+    expect(r.weightedReturn).toBeCloseTo(1.25);
   });
-  it("returns null ratios when there is no cost or no lead", () => {
-    expect(impact(conf(), [], [], [])).toMatchObject({ costPerLead: null, weightedReturn: null });
+  it("returns null ratios when there is no cost, lead or sale", () => {
+    expect(impact(conf(), { leads: [], bookings: [], contacts: [], expenses: [] })).toMatchObject({ roi: null, conversion: null, costPerSale: null, costPerLead: null });
+  });
+  it("lets itemised expenses replace the event-record cost", () => {
+    const c = conf({ costBooth: 9999 });
+    expect(costOf(c, [])).toBe(9999);
+    const ex = [{ id: "e", conferenceId: "c", category: "Flights" as const, amount: 1200, status: "Estimate" as const }];
+    expect(costOf(c, ex)).toBe(1200);
+    expect(groupSum(c, ex, COST_GROUPS[0][1])).toBe(1200);
+    expect(groupSum(c, ex, COST_GROUPS[1][1])).toBe(0);
+  });
+  it("groups by country, best ROI first", () => {
+    const us = conf({ id: "us", costBooth: 1000 });
+    const gr = conf({ id: "gr", city: "Athens, Greece", lat: 37.98, lon: 23.73, costBooth: 1000 });
+    const ls = [{ id: "1", name: "", type: "", conferenceId: "gr", stage: "Won" as const, value: 3000 }, { id: "2", name: "", type: "", conferenceId: "us", stage: "Won" as const, value: 500 }];
+    const rows = impactByCountry([us, gr], { leads: ls, bookings: [], contacts: [], expenses: [] });
+    expect(rows.map((r) => [r.country, r.roi])).toEqual([["Greece", 3], ["USA", 0.5]]);
+  });
+  it("counts ROI over time from event start and sale close", () => {
+    const c = conf({ id: "c", costBooth: 1000 });
+    const ls = [{ id: "1", name: "", type: "", conferenceId: "c", stage: "Won" as const, value: 3000, closed: "2027-05-10" }];
+    const inp = { leads: ls, bookings: [], contacts: [], expenses: [] };
+    expect(roiAsOf([c], inp, "2027-01-31")).toEqual([]);
+    expect(roiAsOf([c], inp, "2027-02-28")).toEqual([{ country: "USA", cost: 1000, won: 0, salesWon: 0, roi: 0, lat: 39.9, lon: -75.1 }]);
+    expect(roiAsOf([conf({ lat: undefined, lon: undefined, costBooth: 5 })], inp, "2027-02-28")[0]).not.toHaveProperty("lat");
+    expect(roiAsOf([c], inp, "2027-05-31")[0].roi).toBe(3);
+    expect(roiMonths([c], "2026-12-03")).toEqual(["2027-02-28"]);
+    expect(roiMonths([conf({ start: "2026-11-15", end: "2027-01-02" })], "2026-12-03")).toEqual(["2026-11-30", "2026-12-31", "2027-01-31"]);
+  });
+});
+
+describe("costs", () => {
+  it("derives the country from the region and city", () => {
+    expect(countryOf(conf())).toBe("USA");
+    expect(countryOf(conf({ city: "Galway, Ireland" }))).toBe("Ireland");
+    expect(countryOf(conf({ city: "Halifax, NS" }))).toBe("Canada");
+    expect(countryOf(conf({ city: "Tokyo", name: "" }))).toBe("Not set");
+    expect(countryOf(conf({ country: "Japan" }))).toBe("Japan");
+  });
+  it("computes a line from people × units × unit cost unless an amount is given", () => {
+    expect(lineAmount({ people: 3, units: 4, unitCost: 100 })).toBe(1200);
+    expect(lineAmount({ units: 2, unitCost: 50 })).toBe(100);
+    expect(lineAmount({ people: 3, units: 4, unitCost: 100, amount: 999 })).toBe(999);
+  });
+  it("builds trip budget lines and drops empty ones", () => {
+    const L = tripBudget({ people: 3, nights: 4, days: 3, flight: 700, hotel: 250, rooms: 0.5, meals: 80, cab: 60, transfers: 0 });
+    expect(L.map((l) => [l.category, l.amount])).toEqual([["Flights", 2100], ["Hotels", 1500], ["Meals & per diem", 720], ["Cabs & ground transport", 180]]);
+    expect(tripBudget({ people: 0, nights: 0, days: 0, flight: 0, hotel: 0, rooms: 1, meals: 0, cab: 0, transfers: 0 })).toEqual([]);
+  });
+  it("sample APTA CSM lines add up to the event-record total", () => {
+    const c = SAMPLE.conferences.find((x) => x.id === "csm27")!;
+    expect(costOf(c, SAMPLE.expenses)).toBe(costOf(c, []));
   });
 });
 
@@ -225,5 +287,177 @@ describe("format", () => {
     expect(money(1234567.4)).toBe("$1,234,567");
     expect(tLabel(-3)).toBe("T-3");
     expect(tLabel(2)).toBe("T+2");
+    expect(pct(0.256)).toBe("26%");
+    expect(pct(null)).toBe("—");
+    expect(times(1.25)).toBe("1.3×");
+    expect(monthYear("2027-02-28")).toBe("Feb 2027");
+  });
+});
+
+describe("overview map device labels", () => {
+  const evs = [conf({ id: "up", lat: 40, lon: -75, end: "2027-02-06" }), conf({ id: "past", lat: 1, lon: 1, end: "2026-01-01" })];
+  const dev = (id: string, type: "THEO" | "TRO" | "Booth", place?: string, bookedForId?: string) => ({ id, name: id, type, place, bookedForId });
+  it("puts booked devices at an upcoming event, others at their storage place, grouped", () => {
+    const pins = devicePins([dev("T1", "THEO", "Chicago, US", "up"), dev("T2", "THEO", "Chicago, US"), dev("T3", "THEO", "Chicago, US", "past"), dev("B1", "Booth")], evs, new Set(["THEO", "Booth"] as const), "2026-12-03");
+    expect(pins).toEqual([
+      { lat: 40, lon: -75, names: ["T1"] },
+      { lat: 41.88, lon: -87.63, names: ["T2", "T3"] },
+      { lat: 43.65, lon: -79.38, names: ["B1"] },
+    ]);
+  });
+  it("hides device types that are toggled off and skips unknown places", () => {
+    expect(devicePins([dev("R1", "TRO", "London, UK"), dev("T1", "THEO", "Nowhere")], evs, new Set(["THEO"] as const), "2026-12-03")).toEqual([]);
+  });
+});
+
+describe("countries and flags", () => {
+  it("derives the country from city text, provinces before US states", () => {
+    expect(countryCode("Halifax, NS")).toBe("CA");
+    expect(countryCode("Ottawa, ON")).toBe("CA");
+    expect(countryCode("Philadelphia, PA")).toBe("US");
+    expect(countryCode("New York metro area")).toBe("US");
+    expect(countryCode("Guadalajara, Mexico")).toBe("MX");
+    expect(countryCode("Galway, Ireland")).toBe("IE");
+    expect(countryCode("Venue TBC")).toBe("");
+  });
+  it("prefers the event's own country field", () => {
+    expect(confCountry({ city: "Somewhere, PA", country: "Greece" })).toBe("GR");
+  });
+  it("groups events by country, most events first", () => {
+    const cs = [
+      { id: "a", city: "Athens, Greece", start: "2027-06-09" },
+      { id: "b", city: "Denver, CO", start: "2027-09-22" },
+      { id: "c", city: "Chicago, IL", start: "2027-03-01" },
+      { id: "d", city: "Venue TBC", start: "2027-01-01" },
+    ] as never[];
+    const g = byCountry(cs);
+    expect(g.map((x) => x.name)).toEqual(["United States", "Country TBC", "Greece"]);
+    expect(g[0].from).toBe("2027-03-01");
+    expect(g[0].events).toHaveLength(2);
+  });
+});
+
+describe("department views", () => {
+  it("accepts only known departments", () => {
+    expect(asDept("Sales")).toBe("Sales");
+    expect(asDept("sales")).toBe("");
+    expect(asDept(undefined)).toBe("");
+  });
+  it("adds Overview and Checklist as shared tabs only when missing", () => {
+    expect(sharedFor("Sales")).toEqual(["/", "/checklist"]);
+    expect(sharedFor("Logistics")).toEqual(["/"]);
+    expect(sharedFor("Admin")).toEqual([]);
+  });
+  it("gives every department four KPIs on the sample data", () => {
+    for (const k of Object.keys(DEPTS) as (keyof typeof DEPTS)[]) {
+      const kp = deptKpis(k, SAMPLE, "2026-12-03");
+      expect(kp).toHaveLength(4);
+      for (const [v] of kp) expect(String(v)).not.toMatch(/NaN|undefined/);
+    }
+  });
+  it("counts a device as available unless booked for an event still to come", () => {
+    const d = { ...SAMPLE, devices: [{ id: "x", name: "THEO 1", type: "THEO", bookedForId: "cpa26" }, { id: "y", name: "THEO 2", type: "THEO", bookedForId: "csm27" }] } as typeof SAMPLE;
+    expect(deptKpis("Clinical", d, "2026-12-03")[2][0]).toBe("1 / 2");
+  });
+});
+
+describe("roadshows, opportunities, promo and consent", () => {
+  const T = "2026-12-03";
+  it("splits events of a kind into upcoming and past", () => {
+    const r = splitByKind(SAMPLE.conferences, "Roadshow", T);
+    expect(r.upcoming.map((c) => c.id)).toEqual(["rs-clinic27"]);
+    expect(r.past.map((c) => c.id)).toEqual(["rs-ottawa26"]);
+  });
+  it("counts tasks, demos, leads and devices for an event", () => {
+    const s = eventStats(SAMPLE.conferences.find((c) => c.id === "csm27")!, SAMPLE);
+    expect(s.demos).toBe(7);
+    expect(s.devices).toEqual(["THEO 1"]);
+  });
+  it("lists unsent promo steps from today, skipping other opportunities and sent steps", () => {
+    const sent = new Set(["csm27|-60"]);
+    const n = nextSends(SAMPLE.conferences, sent, T);
+    expect(n.some((x) => x.conference.kind === "Opportunity")).toBe(false);
+    expect(n.some((x) => x.conference.id === "csm27" && x.date === addDays("2027-02-04", -60))).toBe(false);
+    expect(n.every((x) => x.date >= T)).toBe(true);
+    expect([...n].map((x) => x.date)).toEqual([...n].map((x) => x.date).sort());
+  });
+  it("only treats signed, stored, postable, in-date consent as OK", () => {
+    const base = { id: "x", ref: "M-1", signed: "2026-01-01", stored: true, clips: 0, scope: "Photo only" as const };
+    expect(consentOk(base, T)).toBe(true);
+    expect(consentOk({ ...base, signed: undefined }, T)).toBe(false);
+    expect(consentOk({ ...base, stored: false }, T)).toBe(false);
+    expect(consentOk({ ...base, scope: "Internal use only (not for posting)" }, T)).toBe(false);
+    expect(consentOk({ ...base, expires: "2026-11-30" }, T)).toBe(false);
+    expect(consentOk(undefined, T)).toBe(false);
+  });
+  it("names folders year-event / ref and finds posts waiting on consent", () => {
+    expect(consentFolder(SAMPLE.consents[0], SAMPLE.conferences)).toBe("2026-aap-2026/M-0101");
+    expect(consentGaps(SAMPLE.social, SAMPLE.consents, T).map((x) => x.id)).toEqual(["soc-ballgame-0"]);
+  });
+});
+
+describe("browser edits overlay", () => {
+  it("adds, replaces and deletes records without touching the base", () => {
+    let o = emptyOverlay();
+    o = withUpsert(o, "tasks", { ...SAMPLE.tasks[0], done: !SAMPLE.tasks[0].done } as never);
+    o = withUpsert(o, "tasks", { id: "new-1", title: "New task", done: false } as never);
+    o = withDelete(o, "leads", SAMPLE.leads[0].id);
+    const d = applyOverlay(SAMPLE, o);
+    expect(d.tasks).toHaveLength(SAMPLE.tasks.length + 1);
+    expect(d.tasks[0].done).toBe(!SAMPLE.tasks[0].done);
+    expect(d.leads.some((l) => l.id === SAMPLE.leads[0].id)).toBe(false);
+    expect(SAMPLE.leads.some((l) => l.id === SAMPLE.leads[0].id)).toBe(true);
+    expect(editCount(o)).toBe(3);
+  });
+  it("deleting a record added in this browser removes it", () => {
+    let o = withUpsert(emptyOverlay(), "devices", { id: "x", name: "THEO 9", type: "THEO" } as never);
+    o = withDelete(o, "devices", "x");
+    expect(applyOverlay(SAMPLE, o).devices.some((x) => x.id === "x")).toBe(false);
+  });
+  it("keeps conferences in date order and ignores bad stored data", () => {
+    const o = withUpsert(emptyOverlay(), "conferences", { ...SAMPLE.conferences[0], id: "early", start: "2020-01-01", end: "2020-01-02" } as never);
+    expect(applyOverlay(SAMPLE, o).conferences[0].id).toBe("early");
+    expect(parseOverlay("{not json")).toEqual(emptyOverlay());
+    expect(parseOverlay(null)).toEqual(emptyOverlay());
+  });
+});
+
+describe("form guardrails", () => {
+  it("flags text that looks like patient details", () => {
+    expect(phiFlag("call 416 555 0199")).toBe("a phone number");
+    expect(phiFlag("parent@example.com")).toBe("an email address");
+    expect(phiFlag("DOB 2015-03-02")).toBe("a date of birth");
+    expect(phiFlag("diagnosed with spastic diplegia")).toBe("health details");
+    expect(phiFlag("walking speed improved")).toBe("walking or gait data");
+    expect(phiFlag("Booth banner, 2 m")).toBe("");
+  });
+  it("requires fields and reference codes", () => {
+    expect(validate("tasks", {}).title).toBe("Required");
+    expect(validate("leads", { name: "Jane Smith", type: "Family (ref only)", stage: "New" }).name).toMatch(/reference code/);
+    expect(validate("leads", { name: "Family ref F-0177", type: "Family (ref only)", stage: "New" })).toEqual({});
+    expect(validate("consents", { ref: "Jane" }).ref).toMatch(/M-0142/);
+    expect(validate("conferences", { kind: "Conference", short: "X", name: "X", start: "2027-01-02", end: "2027-01-01", city: "Denver, CO", status: "Planned" }).end).toBeTruthy();
+    expect(validate("conferences", { kind: "Conference", short: "X", name: "X", start: "2027-01-01", end: "2027-01-02", city: "Denver, CO", status: "Planned", website: "http://x" }).website).toBeTruthy();
+  });
+  it("ignores fields hidden for this kind of event", () => {
+    expect(validate("conferences", { kind: "Conference", short: "X", name: "X", start: "2027-01-01", end: "2027-01-02", city: "Denver, CO", status: "Planned", familyRef: "bad" })).toEqual({});
+  });
+});
+
+describe("global search", () => {
+  const items = searchIndex(SAMPLE, { "/leads": ["Sales & CRM", "Leads by stage"] });
+  it("lists pages for an empty query", () => {
+    expect(searchRun(items, "").map((x) => x.title)).toEqual(["Sales & CRM"]);
+  });
+  it("needs every word to match and groups results", () => {
+    const r = searchRun(items, "apta booked");
+    expect(r[0].group).toBe("Conferences & events");
+    expect(r[0].title).toBe("APTA CSM");
+    expect(searchRun(items, "greece").some((x) => x.title === "EACD")).toBe(true);
+    expect(searchRun(items, "zzzz")).toEqual([]);
+  });
+  it("links records to their edit form", () => {
+    const t = searchRun(items, SAMPLE.leads[0].name.split(" ")[0]).find((x) => x.group === "Leads")!;
+    expect(t.edit).toEqual({ k: "leads", id: SAMPLE.leads[0].id });
   });
 });

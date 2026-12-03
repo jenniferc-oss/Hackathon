@@ -31,9 +31,9 @@ export function AlertRow({ a }: { a: Alert }) {
   );
 }
 
-export function Kpi({ n, l }: { n: React.ReactNode; l: string }) {
+export function Kpi({ n, l, c }: { n: React.ReactNode; l: string; c?: string }) {
   return (
-    <div className="kpi">
+    <div className="kpi" style={c ? { borderTopColor: c } : undefined}>
       <div className="n">{n}</div>
       <div className="l">{l}</div>
     </div>
