@@ -1,3 +1,4 @@
+import { consentFolder, consentGaps, consentOk, eventStats, nextSends, splitByKind } from "@/lib/domain/events";
 import { DEPTS, asDept, deptKpis, sharedFor } from "@/lib/domain/departments";
 import { byCountry, countryCode, confCountry } from "@/lib/domain/countries";
 import { describe, expect, it } from "vitest";
@@ -354,5 +355,40 @@ describe("department views", () => {
   it("counts a device as available unless booked for an event still to come", () => {
     const d = { ...SAMPLE, devices: [{ id: "x", name: "THEO 1", type: "THEO", bookedForId: "cpa26" }, { id: "y", name: "THEO 2", type: "THEO", bookedForId: "csm27" }] } as typeof SAMPLE;
     expect(deptKpis("Clinical", d, "2026-12-03")[2][0]).toBe("1 / 2");
+  });
+});
+
+describe("roadshows, opportunities, promo and consent", () => {
+  const T = "2026-12-03";
+  it("splits events of a kind into upcoming and past", () => {
+    const r = splitByKind(SAMPLE.conferences, "Roadshow", T);
+    expect(r.upcoming.map((c) => c.id)).toEqual(["rs-clinic27"]);
+    expect(r.past.map((c) => c.id)).toEqual(["rs-ottawa26"]);
+  });
+  it("counts tasks, demos, leads and devices for an event", () => {
+    const s = eventStats(SAMPLE.conferences.find((c) => c.id === "csm27")!, SAMPLE);
+    expect(s.demos).toBe(7);
+    expect(s.devices).toEqual(["THEO 1"]);
+  });
+  it("lists unsent promo steps from today, skipping other opportunities and sent steps", () => {
+    const sent = new Set(["csm27|-60"]);
+    const n = nextSends(SAMPLE.conferences, sent, T);
+    expect(n.some((x) => x.conference.kind === "Opportunity")).toBe(false);
+    expect(n.some((x) => x.conference.id === "csm27" && x.date === addDays("2027-02-04", -60))).toBe(false);
+    expect(n.every((x) => x.date >= T)).toBe(true);
+    expect([...n].map((x) => x.date)).toEqual([...n].map((x) => x.date).sort());
+  });
+  it("only treats signed, stored, postable, in-date consent as OK", () => {
+    const base = { id: "x", ref: "M-1", signed: "2026-01-01", stored: true, clips: 0, scope: "Photo only" as const };
+    expect(consentOk(base, T)).toBe(true);
+    expect(consentOk({ ...base, signed: undefined }, T)).toBe(false);
+    expect(consentOk({ ...base, stored: false }, T)).toBe(false);
+    expect(consentOk({ ...base, scope: "Internal use only (not for posting)" }, T)).toBe(false);
+    expect(consentOk({ ...base, expires: "2026-11-30" }, T)).toBe(false);
+    expect(consentOk(undefined, T)).toBe(false);
+  });
+  it("names folders year-event / ref and finds posts waiting on consent", () => {
+    expect(consentFolder(SAMPLE.consents[0], SAMPLE.conferences)).toBe("2026-aap-2026/M-0101");
+    expect(consentGaps(SAMPLE.social, SAMPLE.consents, T).map((x) => x.id)).toEqual(["soc-ballgame-0"]);
   });
 });

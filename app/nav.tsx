@@ -4,14 +4,15 @@ import { usePathname } from "next/navigation";
 import { DEPTS, sharedFor } from "@/lib/domain/departments";
 import type { Department } from "@/lib/domain/types";
 import { DeptPicker } from "./dept-picker";
-import { TABS } from "@/lib/domain/departments";
+import { EVENT_SUBTABS, TABS } from "@/lib/domain/departments";
 
 
 export function Nav({ mode, dept, alertCount }: { mode: string; dept: Department | ""; alertCount: number }) {
   const path = usePathname();
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const tabs = dept ? DEPTS[dept].tabs : [];
   const link = (href: string, label = TABS[href][0], tip = TABS[href][1]) => (
-    <Link key={href} href={href} title={tip} aria-current={on(href) ? "page" : undefined}>
+    <Link key={href} href={href} title={tip} className={EVENT_SUBTABS.includes(href) && tabs.includes("/events") ? "subtab" : undefined} aria-current={on(href) ? "page" : undefined}>
       <i />
       {label}
       {href === "/checklist" && alertCount > 0 && <b>{alertCount}</b>}

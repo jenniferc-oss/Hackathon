@@ -49,7 +49,20 @@ export interface Conference {
   region?: Region;
   /** Overrides the country inferred from the city (used for ROI by country). */
   country?: string;
+  // Roadshows: the partner clinic that hosts (an organisation, never a family).
+  host?: string;
+  hostContact?: string; // a role at the clinic, e.g. "Clinic manager"
+  attendees?: number;
+  // Other opportunities. The family appears only as a reference code.
+  oppType?: (typeof OPP_TYPES)[number];
+  partner?: string;
+  familyRef?: string;
+  consentStatus?: "Not started" | "Requested" | "Signed" | "Declined";
+  reach?: number;
+  mediaPlan?: string;
 }
+
+export const OPP_TYPES = ["Sports event", "Community event", "Fundraiser / charity", "Awareness day", "Media / press", "Partner brand event"] as const;
 
 export interface Task {
   id: string;
@@ -141,6 +154,26 @@ export interface SocialPost {
   impressions?: number;
   engagements?: number;
   clicks?: number;
+  /** Reference code of the media consent this post relies on, if it shows a person. */
+  consentRef?: string;
+}
+
+// Media consent, logged by reference code only. The child's name, the signed form and the footage
+// stay in the approved system; this workspace has no BAA, so nothing identifying goes here.
+export const AGE_BANDS = ["Under 2", "2–5", "6–10", "11–17", "18+"] as const;
+export const CONSENT_SIGNERS = ["Parent / legal guardian", "Participant (18+)", "Legal guardian of adult participant"] as const;
+export const CONSENT_SCOPES = ["Photo + video, all channels", "Photo + video, social media only", "Photo only", "Internal use only (not for posting)"] as const;
+export interface ConsentRecord {
+  id: string;
+  ref: string;
+  conferenceId?: string;
+  ageBand?: (typeof AGE_BANDS)[number];
+  signer?: (typeof CONSENT_SIGNERS)[number];
+  signed?: ISODate;
+  expires?: ISODate;
+  scope?: (typeof CONSENT_SCOPES)[number];
+  stored: boolean; // signed original is in the approved system
+  clips: number;
 }
 
 /** Order readiness for a lead. Completed steps are stored by NAME. */
@@ -242,6 +275,7 @@ export interface Settings {
   transitDomestic: number;
   transitInternational: number;
   homeRegion: Region;
+  home: { name: string; lat: number; lon: number };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -253,6 +287,7 @@ export const DEFAULT_SETTINGS: Settings = {
   transitDomestic: 10,
   transitInternational: 21,
   homeRegion: "Canada (Health Canada)",
+  home: { name: "Toronto area", lat: 43.65, lon: -79.38 },
 };
 
 export interface Dataset {
@@ -271,5 +306,6 @@ export interface Dataset {
   social: SocialPost[];
   orders: OrderReadiness[];
   expenses: Expense[];
+  consents: ConsentRecord[];
   settings: Settings;
 }

@@ -79,3 +79,5 @@ nav.rail a[aria-current=page] i{background:currentColor}
 @media(max-width:860px){.dsel{flex:none;padding:0 6px 0 0;align-self:center}.dsel{font-size:0;gap:0}.dsel select{font-size:14px;min-height:36px}.nohint{flex:none;align-self:center;padding:0 8px;white-space:nowrap}}
 @media(max-width:860px){.brand.logo{display:none}nav.rail{align-items:center}}
 @media(max-width:860px){.dsel select{max-width:150px}}
+nav.rail a.subtab{padding-left:32px;font-size:15px;min-height:36px}nav.rail a.subtab i{width:8px;height:8px}@media(max-width:860px){nav.rail a.subtab{padding-left:10px}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}}

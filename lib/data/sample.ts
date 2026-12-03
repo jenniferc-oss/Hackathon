@@ -5,9 +5,9 @@ import { boothKit } from "../domain/logistics";
 import { taskTemplateFor } from "../domain/schedule";
 import { PROMO_SCHEDULE } from "../domain/templates";
 import { addDays } from "../domain/dates";
-import { DEFAULT_SETTINGS, type Conference, type Dataset, type DemoBooking, type Expense, type SocialPost } from "../domain/types";
+import { DEFAULT_SETTINGS, type ConsentRecord, type Conference, type Dataset, type DemoBooking, type Expense, type SocialPost } from "../domain/types";
 
-const C = (c: Omit<Conference, "kind">): Conference => ({ kind: "Conference", ...c });
+const C = (c: Conference | Omit<Conference, "kind">): Conference => ({ kind: "Conference", ...c });
 
 export const SAMPLE_CONFERENCES: Conference[] = [
   C({ id: "ab-la", short: "Abilities LA", name: "Abilities International Accessibility Conference — Los Angeles", start: "2027-01-13", end: "2027-01-14", city: "Los Angeles, CA", venue: "Venue TBC", lat: 34.04, lon: -118.27, status: "Considering", audience: "Assistive-tech professionals, clinicians, families" }),
@@ -20,6 +20,11 @@ export const SAMPLE_CONFERENCES: Conference[] = [
   C({ id: "cpa26", short: "CPA 2026", name: "CPA Congress 2026", start: "2026-05-28", end: "2026-05-30", city: "Halifax, NS", lat: 44.65, lon: -63.57, status: "Done", audience: "Canadian physiotherapists", costRegistration: 1800, costBooth: 6500, costTravel: 7200, costShipping: 2400, costPrint: 1500, badgeScans: 210 }),
   C({ id: "eacd26", short: "EACD 2026", name: "EACD Annual Meeting 2026", start: "2026-06-03", end: "2026-06-06", city: "Galway, Ireland", venue: "University of Galway", lat: 53.27, lon: -9.06, status: "Done", audience: "European clinicians & researchers", costRegistration: 2600, costBooth: 9800, costTravel: 14500, costShipping: 6800, costPrint: 1900, badgeScans: 265 }),
   C({ id: "aap26", short: "AAP 2026", name: "AAP National Conference & Exhibition 2026", start: "2026-10-02", end: "2026-10-06", city: "San Diego, CA", venue: "San Diego Convention Center", lat: 32.706, lon: -117.162, status: "Done", audience: "Pediatricians", costRegistration: 3200, costBooth: 18500, costTravel: 12800, costShipping: 4100, costPrint: 2600, badgeScans: 540 }),
+  // Roadshows and other opportunities (synthetic, clearly labelled). Families appear as reference codes only.
+  { id: "rs-clinic27", kind: "Roadshow", short: "SAMPLE roadshow", name: "SAMPLE — Demo day at a partner pediatric clinic", start: "2027-02-17", end: "2027-02-17", city: "Mississauga, ON", venue: "Clinic gym", lat: 43.59, lon: -79.64, status: "Planned", host: "SAMPLE — partner pediatric clinic", hostContact: "Clinic manager", attendees: 25, audience: "Families and therapists from the clinic" },
+  { id: "rs-ottawa26", kind: "Roadshow", short: "SAMPLE roadshow 2026", name: "SAMPLE — Demo day at a partner rehab centre", start: "2026-09-12", end: "2026-09-12", city: "Ottawa, ON", venue: "Therapy gym", lat: 45.42, lon: -75.69, status: "Done", host: "SAMPLE — partner rehab centre", hostContact: "Therapy lead", attendees: 18, audience: "Families and therapists" },
+  { id: "op-ballgame27", kind: "Opportunity", oppType: "Sports event", short: "SAMPLE ball game", name: "SAMPLE — Accessibility night at a pro baseball game", start: "2027-04-02", end: "2027-04-02", city: "Toronto, ON", venue: "Stadium", lat: 43.64, lon: -79.39, status: "Considering", partner: "SAMPLE — team community office", familyRef: "F-0000", consentStatus: "Not started", reach: 30000, mediaPlan: "Photographer + Instagram reel (consented media only)" },
+  { id: "op-walk27", kind: "Opportunity", oppType: "Community event", short: "SAMPLE community walk", name: "SAMPLE — Community accessibility walk", start: "2027-05-29", end: "2027-05-29", city: "Toronto, ON", venue: "Waterfront park", lat: 43.63, lon: -79.42, status: "Planned", partner: "SAMPLE — local CP association", familyRef: "F-0001", consentStatus: "Requested", reach: 2500, mediaPlan: "Short video for LinkedIn and Instagram" },
 ];
 
 const conf = (id: string) => SAMPLE_CONFERENCES.find((c) => c.id === id)!;
@@ -92,7 +97,19 @@ function buildSample(): Dataset {
     { id: "soc-aap26-1", title: "Thank you AAP 2026: recap and what is next", conferenceId: "aap26", platform: "LinkedIn", date: "2026-10-08", owner: "Priya", status: "Posted", impressions: 3060, engagements: 184, clicks: 74 },
   );
 
+  social[social.findIndex((x) => x.id === "soc-aap26-0")].consentRef = "M-0101";
+  social.push({ id: "soc-ballgame-0", title: "Reel: accessibility night at the ball park", conferenceId: "op-ballgame27", platform: "Instagram", date: "2027-04-03", owner: "Priya", status: "Drafted", consentRef: "M-0103" });
+
+  // Media consent by reference code only: no names, forms or footage (those stay in the approved system).
+  const consents: ConsentRecord[] = [
+    { id: "M-0101", ref: "M-0101", conferenceId: "aap26", ageBand: "6–10", signer: "Parent / legal guardian", signed: "2026-10-03", scope: "Photo + video, all channels", stored: true, clips: 6 },
+    { id: "M-0102", ref: "M-0102", conferenceId: "eacd26", ageBand: "11–17", signer: "Parent / legal guardian", signed: "2026-06-04", expires: "2027-06-04", scope: "Photo + video, social media only", stored: true, clips: 3 },
+    { id: "M-0103", ref: "M-0103", conferenceId: "op-ballgame27", ageBand: "6–10", signer: "Parent / legal guardian", scope: "Photo + video, all channels", stored: false, clips: 0 },
+    { id: "M-0104", ref: "M-0104", conferenceId: "rs-ottawa26", ageBand: "2–5", signer: "Parent / legal guardian", signed: "2026-09-12", scope: "Internal use only (not for posting)", stored: false, clips: 2 },
+  ];
+
   return {
+    consents,
     conferences: SAMPLE_CONFERENCES,
     tasks,
     leads: [

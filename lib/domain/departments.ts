@@ -15,20 +15,29 @@ export interface DeptDef {
   colour: string;
 }
 
-// Prototype tabs without an app page yet (roadshows, other opportunities, promo timing, consent, setup) are left out.
+// Same tabs and order as the prototype (events = /events, map = /conferences, opps = /opportunities, crm = /leads).
 export const DEPTS: Record<Department, DeptDef> = {
-  Marketing: { tabs: ["/conferences", "/claims", "/social", "/shipping", "/impact"], blurb: "Promo sends, social posts, print orders, roadshow invites and marketing opportunities.", colour: "#e6261f" },
-  Sales: { tabs: ["/conferences", "/leads", "/network", "/orders", "/impact"], blurb: "Leads, contacts and orders coming out of every conference.", colour: "#0a5cff" },
-  Logistics: { tabs: ["/conferences", "/shipping", "/devices", "/checklist"], blurb: "Shipments, devices and travel for every conference, roadshow and event.", colour: "#b07c00" },
-  Clinical: { tabs: ["/conferences", "/demos", "/screener", "/devices"], blurb: "Booth demos, screening and demo devices.", colour: "#00a05a" },
-  Admin: { tabs: ["/", "/conferences", "/claims", "/impact", "/checklist"], blurb: "Bookings, budget and the season as a whole.", colour: "#5b6470" },
+  Marketing: { tabs: ["/events", "/conferences", "/roadshows", "/opportunities", "/claims", "/promo", "/social", "/consent", "/shipping", "/impact"], blurb: "Promo sends, social posts, print orders, roadshow invites and marketing opportunities.", colour: "#e6261f" },
+  Sales: { tabs: ["/events", "/conferences", "/roadshows", "/leads", "/network", "/orders", "/impact"], blurb: "Leads, contacts and orders coming out of every conference.", colour: "#0a5cff" },
+  Logistics: { tabs: ["/conferences", "/roadshows", "/shipping", "/devices", "/checklist"], blurb: "Shipments, devices and travel for every conference, roadshow and event.", colour: "#b07c00" },
+  Clinical: { tabs: ["/events", "/conferences", "/roadshows", "/demos", "/consent", "/screener", "/devices"], blurb: "Booth demos, screening and demo devices.", colour: "#00a05a" },
+  Admin: { tabs: ["/", "/events", "/conferences", "/roadshows", "/opportunities", "/claims", "/impact", "/checklist", "/setup"], blurb: "Bookings, budget and the season as a whole.", colour: "#5b6470" },
 };
+
+/** Tabs shown indented under "Marketing opportunities" when it is in the same menu. */
+export const EVENT_SUBTABS = ["/conferences", "/roadshows", "/opportunities"];
 
 
 // [label, tooltip] per route: tooltips follow the prototype's tab descriptions.
 export const TABS: Record<string, [string, string]> = {
   "/": ["Season overview", "The season map and what is due at a glance"],
-  "/conferences": ["Conferences", "Every conference, filterable by country"],
+  "/events": ["Marketing opportunities", "Conferences, roadshows and other opportunities in one list"],
+  "/conferences": ["Conferences", "Where and when every conference is, filterable by country"],
+  "/roadshows": ["Roadshows", "Demo days at partner clinics"],
+  "/opportunities": ["Other opportunities", "Games, community events and media moments"],
+  "/promo": ["Promo timing", "Email and promo send schedule"],
+  "/consent": ["Consent & media", "Media consent by reference code, folders and the posts that use it"],
+  "/setup": ["Setup", "Team, demo hours, transit days"],
   "/checklist": ["Alerts & checklist", "Everything due, by conference"],
   "/impact": ["Impact", "Full event costs, lead-to-sale conversion and ROI by country"],
   "/demos": ["Demo booking", "Booth demo slots"],

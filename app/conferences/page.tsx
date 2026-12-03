@@ -5,6 +5,7 @@ import { confRegion } from "@/lib/domain/logistics";
 import { fmtDateYear, money } from "@/lib/domain/format";
 import { Pill } from "../ui";
 import { Flag } from "../flag";
+import { EventSeg } from "../events-ui";
 import { CountryChips } from "../country-chips";
 import { confCountry, countryName } from "@/lib/domain/countries";
 
@@ -16,6 +17,7 @@ export default async function Conferences({ searchParams }: { searchParams: Prom
   const list = country ? d.conferences.filter((c) => countryName(confCountry(c)).toLowerCase() === country.toLowerCase()) : d.conferences;
   return (
     <>
+      <EventSeg on="/conferences" />
       <h1>Conferences</h1>
       <p className="sub">All events in the base, by start date. Regions are inferred from the city when the record doesn’t set one.</p>
       <CountryChips events={d.conferences} active={country} style={{ marginBottom: 12 }} />
