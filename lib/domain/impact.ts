@@ -127,16 +127,24 @@ export interface CountryAsOf {
   won: number;
   salesWon: number;
   roi: number | null;
+  /** Mean position of the country's events, for the map. Absent when no event has coordinates. */
+  lat?: number;
+  lon?: number;
 }
 
 /** ROI by country as of a date: costs of events that had started, sales that had closed. */
 export function roiAsOf(events: readonly Conference[], d: ImpactInputs, asOf: ISODate): CountryAsOf[] {
-  const g = new Map<string, CountryAsOf>();
+  const g = new Map<string, CountryAsOf & { la: number; lo: number; n: number }>();
   for (const c of events) {
     if (!c.start || c.start > asOf) continue;
     const k = countryOf(c);
-    const o = g.get(k) ?? { country: k, cost: 0, won: 0, salesWon: 0, roi: null };
+    const o = g.get(k) ?? { country: k, cost: 0, won: 0, salesWon: 0, roi: null, la: 0, lo: 0, n: 0 };
     o.cost += costOf(c, d.expenses);
+    if (c.lat != null && c.lon != null && (c.lat || c.lon)) {
+      o.la += c.lat;
+      o.lo += c.lon;
+      o.n++;
+    }
     for (const l of d.leads)
       if (l.conferenceId === c.id && l.stage === "Won" && (l.closed || c.end || c.start) <= asOf) {
         o.won += saleOf(l);
@@ -144,5 +152,7 @@ export function roiAsOf(events: readonly Conference[], d: ImpactInputs, asOf: IS
       }
     g.set(k, o);
   }
-  return [...g.values()].filter((o) => o.cost || o.won).map((o) => ({ ...o, roi: o.cost ? o.won / o.cost : null }));
+  return [...g.values()]
+    .filter((o) => o.cost || o.won)
+    .map(({ la, lo, n, ...o }) => ({ ...o, roi: o.cost ? o.won / o.cost : null, ...(n ? { lat: la / n, lon: lo / n } : {}) }));
 }

@@ -8,7 +8,7 @@ import { EXPENSE_CATEGORIES, type Conference, type Dataset } from "@/lib/domain/
 import { fmtDate, money, pct, times } from "@/lib/domain/format";
 import { QueryPicker } from "../event-picker";
 import { Kpi, Pill } from "../ui";
-import { RoiOverTime } from "./roi-over-time";
+import { RoiMap } from "./roi-map";
 import { TripCalculator } from "./trip-calculator";
 
 export const dynamic = "force-dynamic";
@@ -114,9 +114,9 @@ function ByCountry({ d, evs, year }: { d: Dataset; evs: Conference[]; year: stri
         ))}</tbody>
       </table></div>
       <p className="note">Sales count against the event where the lead was met, even when the deal closes the following year, so review a year again early in the next. A country comes from the event’s city unless one is set on the event. Every figure is sample data until real costs and sales are entered.</p>
-      <h2>ROI by country over time</h2>
-      <p className="sub" style={{ marginBottom: 8 }}>Drag the slider to see return on spend at any month end, counting costs of events that had started and sales that had closed by then. Red under 1×, amber 1–2×, green 2× and up, grey no sales yet.</p>
-      <RoiOverTime frames={frames} start={start} />
+      <h2>ROI by country on the map</h2>
+      <p className="sub" style={{ marginBottom: 8 }}>Each circle is a country: its size is what we’d spent there, its colour is the return. Drag the slider to see ROI at any month end, counting costs of events that had started and sales that had closed by then.</p>
+      <RoiMap frames={frames} start={start} />
     </>
   );
 }

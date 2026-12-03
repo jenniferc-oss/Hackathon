@@ -20,7 +20,7 @@ Reads are cached for 60 s and throttled to Airtable's 5 requests/second.
 
 | Path | What it holds |
 |---|---|
-| `lib/domain/` | Pure, tested business rules: task templates and T-minus, promo schedule, booth kit, region inference, destination checklist, THEO/TRO device rule, device clashes, claims-pack assembly, itemised event costs and the trip budget calculator, impact and ROI (by event, by country, over time), demo grid, booth screener, alerts |
+| `lib/domain/` | Pure, tested business rules: task templates and T-minus, promo schedule, booth kit, region inference, destination checklist, THEO/TRO device rule, device clashes, claims-pack assembly, itemised event costs and the trip budget calculator, impact and ROI (by event, by country, and a world map over time), demo grid, booth screener, alerts |
 | `lib/airtable/` | Table and field ids (`schema.ts`), record → domain mappers (`map.ts`), the server-only REST client (`client.ts`) |
 | `lib/data/` | `getDataset()` switches between Airtable and the synthetic sample |
 | `app/` | One route per module; all pages are server components except the screener and task checkboxes |

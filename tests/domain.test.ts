@@ -178,7 +178,8 @@ describe("impact", () => {
     const ls = [{ id: "1", name: "", type: "", conferenceId: "c", stage: "Won" as const, value: 3000, closed: "2027-05-10" }];
     const inp = { leads: ls, bookings: [], contacts: [], expenses: [] };
     expect(roiAsOf([c], inp, "2027-01-31")).toEqual([]);
-    expect(roiAsOf([c], inp, "2027-02-28")).toEqual([{ country: "USA", cost: 1000, won: 0, salesWon: 0, roi: 0 }]);
+    expect(roiAsOf([c], inp, "2027-02-28")).toEqual([{ country: "USA", cost: 1000, won: 0, salesWon: 0, roi: 0, lat: 39.9, lon: -75.1 }]);
+    expect(roiAsOf([conf({ lat: undefined, lon: undefined, costBooth: 5 })], inp, "2027-02-28")[0]).not.toHaveProperty("lat");
     expect(roiAsOf([c], inp, "2027-05-31")[0].roi).toBe(3);
     expect(roiMonths([c], "2026-12-03")).toEqual(["2027-02-28"]);
     expect(roiMonths([conf({ start: "2026-11-15", end: "2027-01-02" })], "2026-12-03")).toEqual(["2026-11-30", "2026-12-31", "2027-01-31"]);

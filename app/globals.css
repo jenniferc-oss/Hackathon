@@ -56,3 +56,7 @@ pre.pack{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:1
 .hbar{display:grid;grid-template-columns:130px minmax(0,1fr) 150px;gap:8px;align-items:center;font-size:14px;margin:4px 0}.hbar .t{height:10px;border-radius:3px;min-width:2px}.hbar .n{text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%}
 @media(max-width:600px){.hbar{grid-template-columns:90px minmax(0,1fr) 110px}}
+.roimap{position:relative;height:420px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.roimap svg{position:absolute;inset:0;display:block}
+.roimap .sea{fill:light-dark(#eef4fb,#0f1824)}.roimap .land{fill:light-dark(#fff,#1b222c);stroke:light-dark(#c9d2dc,#2c3642)}
+.roimap .halo{stroke:var(--bg);paint-order:stroke}
+@media(max-width:600px){.roimap{height:320px}}
