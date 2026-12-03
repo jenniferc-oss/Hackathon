@@ -54,9 +54,9 @@ describe("PHI boundary in the schema map", () => {
     expect(all).not.toContain(LEAD_NOTES);
     expect(all).not.toContain(ORDER_NOTES);
   });
-  it("maps only the 14 CC tables", () => {
+  it("maps only the 16 CC tables", () => {
     expect(Object.keys(TABLES).sort()).toEqual(Object.keys(F).sort());
-    expect(new Set(Object.values(TABLES)).size).toBe(14);
+    expect(new Set(Object.values(TABLES)).size).toBe(16);
   });
   it("has no field that names a patient, date of birth or contact detail", () => {
     const keys = Object.values(F).flatMap((t) => Object.keys(t));

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useData } from "./data-provider";
+import { aiPost, gateMessage, setPasscode } from "./ai-client";
 import { todayIn } from "@/lib/domain/dates";
 import { CARD_LEAD_TYPES, EMPTY_CARD, cardErrors, cardToRecords, type CardFields } from "@/lib/domain/card";
 
@@ -43,6 +44,8 @@ function ScanCardDialog({ conferenceId, onClose }: { conferenceId?: string; onCl
   const [alsoNet, setAlsoNet] = useState(true);
   const [err, setErr] = useState<Partial<Record<keyof CardFields, string>>>({});
   const [busy, setBusy] = useState(false);
+  const [needPass, setNeedPass] = useState(false);
+  const [pass, setPass] = useState("");
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -63,13 +66,16 @@ function ScanCardDialog({ conferenceId, onClose }: { conferenceId?: string; onCl
     setStatus({ tone: "", text: "Reading the card…" });
     try {
       const img = await shrink(file);
-      const r = await fetch("/api/read-card", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: img.data, mediaType: img.mediaType }) });
-      const j = await r.json().catch(() => ({ error: "Couldn’t read that photo." }));
-      if (j.error === "not_configured") {
-        setStatus({ tone: "", text: "Card reading isn’t switched on for this site yet, so type the details from the card below." });
+      const { status: code, json: j } = await aiPost<{ fields?: CardFields }>("/api/read-card", { image: img.data, mediaType: img.mediaType });
+      const off = gateMessage(j.error, "Card reading");
+      if (off) {
+        setStatus({ tone: "", text: `${off} Type the details from the card below.` });
         setFields({ ...EMPTY_CARD });
+      } else if (code === 401) {
+        setNeedPass(true);
+        setStatus({ tone: "warn", text: "Enter the team passcode, then press Read card again." });
       } else if (j.error) setStatus({ tone: "warn", text: j.error });
-      else {
+      else if (j.fields) {
         setFields(j.fields);
         setStatus({ tone: "", text: "Check the details, then save. Nothing is sent to anyone." });
       }
@@ -116,6 +122,11 @@ function ScanCardDialog({ conferenceId, onClose }: { conferenceId?: string; onCl
           {!fields ? (
             <label>Photo of the card
               <input type="file" accept="image/*" capture="environment" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+            </label>
+          ) : null}
+          {needPass && !fields ? (
+            <label>Team passcode
+              <input type="password" value={pass} autoComplete="current-password" onChange={(e) => { setPass(e.target.value); setPasscode(e.target.value.trim()); }} />
             </label>
           ) : null}
         </div>

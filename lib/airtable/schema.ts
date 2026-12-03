@@ -21,6 +21,8 @@ export const TABLES = {
   bookings: "tblTPmM0Uph8quG89",
   claims: "tblktomudUP6H4pYK",
   orders: "tblEowcp9BuUj1qZE",
+  expenses: "tblrtcD1ZwERwxCct",
+  consents: "tbl0RF1LO08kKq8cX",
 } as const;
 
 export type TableKey = keyof typeof TABLES;
@@ -45,6 +47,18 @@ export const F = {
     costShipping: "fldaSmg2H7HMD54me",
     costPrint: "fldFq2SUkxIHCdbfO",
     badgeScans: "fldMneBJrnMAvFgLx",
+    kind: "fldVwL95OU8iHBEpX",
+    region: "fldYNuqnFLODW4wZk",
+    country: "fldByQTrJNBYZWPLK",
+    host: "fldptmaYeGlBU4Xrn",
+    hostContact: "fldrbEErZwBivIULf",
+    attendees: "fldyXg0OkBicXxI90",
+    oppType: "fldKACfD6qa0krWhF",
+    partner: "fldR9loIlj6jjkUOM",
+    familyRef: "fldTcJJNNX2jPCQbG",
+    consentStatus: "flddSeYUDXKfpgQjU",
+    reach: "fldBrQlRiGEtiggYB",
+    mediaPlan: "fldtJ0oBTLEzop8ES",
     appKey: "fldg4NFbS01EHzt9p",
   },
   tasks: {
@@ -64,6 +78,8 @@ export const F = {
     value: "fldqYEJkQv9e8xROU",
     next: "fldeJvGqfh7oFLv2M",
     owner: "fldKldp6NlcFyK7Sz",
+    sale: "fldYDwsIEbQAqX0B9",
+    closed: "fldkEQRqOP7tRG6w0",
     appKey: "fldfIHilo0JJr28lW",
   },
   network: {
@@ -131,6 +147,7 @@ export const F = {
     impressions: "fld37B4b1O8FdLRDL",
     engagements: "fldRkLMMpW7MkdXt9",
     clicks: "fldXGqXygXY9WMGBE",
+    consentRef: "fldgQgLuCZhz7aBuX",
     appKey: "fldCWVKDsfseI7OK6",
   },
   shipments: {
@@ -173,4 +190,43 @@ export const F = {
     owner: "fldL6jjnQIcQsuik9",
     appKey: "fldyaQYTNTWiOtrmD",
   },
+  expenses: {
+    description: "fldqrpRE8mYuq9i68",
+    conference: "fldaMkuLR86b6yZ7o",
+    category: "fldT5ZmnTsmFN3t1p",
+    people: "fldVZpP0mShfoyGUE",
+    units: "fldCJ7V8z96nBeCXL",
+    unitCost: "fldRlJZBgUQnoEdZQ",
+    amount: "fldNV1Fi1ELLii5bQ",
+    status: "fld2A6fRpAQZLgfuL",
+  },
+  // Reference codes only: no names, forms or footage.
+  consents: {
+    ref: "fldtYpeQkXpeBKUSY",
+    conference: "fldrvhCAU7gqIkTvc",
+    ageBand: "fldtOllAWinSyoSNS",
+    signer: "fldOSDSaq3QLs3lRs",
+    signed: "fldj5jUJIwbcxNKta",
+    expires: "fld09IlvNqCOxscWV",
+    scope: "fld9TWZfqz7yarsnA",
+    stored: "fldaF084H1v3ludMU",
+    clips: "fld67CcGfOSP83Fqp",
+  },
 } as const satisfies Record<TableKey, Record<string, string>>;
+
+/** Each table's "Last modified" field (read only). Used so the most recent edit wins. */
+export const MODIFIED: Partial<Record<TableKey, string>> = {
+  conferences: "fldtholVbqZenazss",
+  tasks: "fld5vM9rB1WflU7hR",
+  leads: "fldJ8iNovYCa0uFIc",
+  network: "fldu9RuiDLf0volT7",
+  devices: "fldTDnT5b9swLYCeP",
+  printOrders: "fldKfITVyfeZk3SUj",
+  promoSends: "fldMESmXwPwET92rJ",
+  social: "fldQ1BOfxSor7dRfM",
+  shipments: "fldBn8b0h8QNXrVSu",
+  bookings: "fldjykvi5dNTEJCkD",
+  orders: "fldMVvZQMO7qJ4I6x",
+  expenses: "fldzqIrryBhKTW7QD",
+  consents: "fldmnKCApiDJdLQu0",
+};

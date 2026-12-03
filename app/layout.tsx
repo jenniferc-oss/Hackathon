@@ -5,6 +5,7 @@ import { Nav } from "./nav";
 import { DataProvider } from "./data-provider";
 import { EditBanner } from "./edit-banner";
 import { GlobalSearch } from "./global-search";
+import { Copilot } from "./copilot";
 import { dataSource, getDataset, writesEnabled } from "@/lib/data";
 import { asDept, DEPT_COOKIE } from "@/lib/domain/departments";
 import "./globals.css";
@@ -30,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </main>
           </div>
           <GlobalSearch />
+          <Copilot dept={dept} />
         </DataProvider>
       </body>
     </html>

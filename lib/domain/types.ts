@@ -308,4 +308,6 @@ export interface Dataset {
   expenses: Expense[];
   consents: ConsentRecord[];
   settings: Settings;
+  /** Airtable only: record id → when the record last changed in the base (ISO time). */
+  modified?: Record<string, string>;
 }

@@ -1,8 +1,9 @@
 import "server-only";
-import { F, TABLES, type TableKey } from "./schema";
+import { F, MODIFIED, TABLES, type TableKey } from "./schema";
 import type { AirtableRecord } from "./map";
 
-const API = "https://api.airtable.com/v0";
+// AIRTABLE_API_URL exists only so tests can point the app at a local stand-in.
+const API = process.env.AIRTABLE_API_URL || "https://api.airtable.com/v0";
 
 function config() {
   const token = process.env.AIRTABLE_TOKEN;
@@ -33,7 +34,7 @@ async function call(url: string, init: RequestInit & { next?: { revalidate: numb
   return res.json();
 }
 
-/** Every record of a CC table, only the mapped fields, keyed by field id. Cached for 60 s. */
+/** Every record of a CC table, only the mapped fields (plus Last modified), keyed by field id. Cached for 15 s. */
 export async function listAll(table: TableKey): Promise<AirtableRecord[]> {
   const { base } = config();
   const out: AirtableRecord[] = [];
@@ -41,8 +42,9 @@ export async function listAll(table: TableKey): Promise<AirtableRecord[]> {
   do {
     const q = new URLSearchParams({ returnFieldsByFieldId: "true", pageSize: "100" });
     for (const id of Object.values(F[table])) q.append("fields[]", id);
+    if (MODIFIED[table]) q.append("fields[]", MODIFIED[table]!);
     if (offset) q.set("offset", offset);
-    const page = (await call(`${API}/${base}/${TABLES[table]}?${q}`, { next: { revalidate: 60, tags: [`at:${table}`] } })) as {
+    const page = (await call(`${API}/${base}/${TABLES[table]}?${q}`, { next: { revalidate: 15, tags: [`at:${table}`] } })) as {
       records: AirtableRecord[];
       offset?: string;
     };
@@ -53,14 +55,42 @@ export async function listAll(table: TableKey): Promise<AirtableRecord[]> {
 }
 
 /** Update one record's mapped fields. Only tables and fields in the allow-list can be written. */
-export async function updateRecord<T extends TableKey>(table: T, id: string, fields: Partial<Record<keyof (typeof F)[T], unknown>>) {
-  const { base } = config();
-  if (!/^rec[A-Za-z0-9]{14}$/.test(id)) throw new Error("Bad record id");
+function byFieldId(table: TableKey, fields: Record<string, unknown>) {
   const map = F[table] as Record<string, string>;
   const body: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
-    if (!(k in map)) throw new Error(`Field ${k} is not writable`);
+    if (!(k in map) || k === "appKey") throw new Error(`Field ${k} is not writable`);
     body[map[k]] = v;
   }
-  return call(`${API}/${base}/${TABLES[table]}/${id}?returnFieldsByFieldId=true`, { method: "PATCH", body: JSON.stringify({ fields: body }), cache: "no-store" });
+  return body;
+}
+const RW: readonly TableKey[] = ["conferences", "tasks", "leads", "network", "devices", "shipments", "printOrders", "bookings", "social", "orders", "promoSends", "expenses", "consents"];
+function writable(table: TableKey) {
+  if (!RW.includes(table)) throw new Error(`${table} is read only`); // claims, clearances, literature are RA-owned
+}
+
+/** Update one record's mapped fields. Only CC tables and fields in the allow-list can be written. */
+export async function updateRecord<T extends TableKey>(table: T, id: string, fields: Partial<Record<keyof (typeof F)[T], unknown>>) {
+  const { base } = config();
+  writable(table);
+  if (!/^rec[A-Za-z0-9]{14}$/.test(id)) throw new Error("Bad record id");
+  const body = byFieldId(table, fields as Record<string, unknown>);
+  return call(`${API}/${base}/${TABLES[table]}/${id}?returnFieldsByFieldId=true`, { method: "PATCH", body: JSON.stringify({ fields: body, typecast: true }), cache: "no-store" });
+}
+
+/** Create one record; returns its new record id. */
+export async function createRecord(table: TableKey, fields: Record<string, unknown>): Promise<string> {
+  const { base } = config();
+  writable(table);
+  const body = byFieldId(table, fields);
+  const r = (await call(`${API}/${base}/${TABLES[table]}?returnFieldsByFieldId=true`, { method: "POST", body: JSON.stringify({ fields: body, typecast: true }), cache: "no-store" })) as { id: string };
+  return r.id;
+}
+
+/** Delete one record (Airtable keeps it in the base's trash for 7 days). */
+export async function deleteRecord(table: TableKey, id: string) {
+  const { base } = config();
+  writable(table);
+  if (!/^rec[A-Za-z0-9]{14}$/.test(id)) throw new Error("Bad record id");
+  return call(`${API}/${base}/${TABLES[table]}/${id}`, { method: "DELETE", cache: "no-store" });
 }
