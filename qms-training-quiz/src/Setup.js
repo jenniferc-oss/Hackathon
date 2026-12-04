@@ -29,7 +29,7 @@ function setup() {
 
   audit('setup', '', { tracker: id });
   Logger.log('Tracker: ' + ss2.getUrl());
-  Logger.log('Next: set the ANTHROPIC_API_KEY script property, then deploy the web app.');
+  Logger.log('Next: deploy the web app (Deploy → New deployment → Web app). The ANTHROPIC_API_KEY script property is optional.');
 }
 
 function installTriggers() {
