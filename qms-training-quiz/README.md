@@ -141,6 +141,10 @@ clasp push
 
 Emails go out from the account that deployed the web app, through MailApp. Workspace accounts can send 1,500 a day.
 
+## Version history
+
+See [CHANGELOG.md](CHANGELOG.md) or the **Version history** tab in the web app.
+
 ## Development
 
 ```bash

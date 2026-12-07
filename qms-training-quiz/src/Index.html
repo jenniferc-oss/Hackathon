@@ -64,6 +64,8 @@
   pre.mail { white-space: pre-wrap; background: var(--bg); padding: 12px; border-radius: 8px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
   a { color: var(--accent); }
   .hidden { display: none; }
+  #verTbl ul { margin: 0; padding-left: 18px; }
+  #verTbl td:first-child, #verTbl td:nth-child(2) { white-space: nowrap; }
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: 90vw; display: none; }
 </style>
 </head>
@@ -73,6 +75,7 @@
   <nav>
     <button id="tab-revisions" class="hidden" onclick="showTab('revisions')">New revisions</button>
     <button id="tab-dashboard" onclick="showTab('dashboard')">Dashboard</button>
+    <button id="tab-history" onclick="showTab('history')">Version history</button>
   </nav>
   <span class="who" id="who"></span>
 </header>
@@ -117,6 +120,10 @@
       <div class="table-wrap"><table id="tbl"></table></div>
     </div>
   </section>
+  <section id="history" class="hidden">
+    <div class="bar"><h2>Version history</h2><span class="meta" id="verNow"></span></div>
+    <div class="card"><div class="table-wrap"><table id="verTbl"></table></div></div>
+  </section>
 </main>
 <div id="toast"></div>
 
@@ -134,12 +141,48 @@ function call(fn, args, btn) {
   });
 }
 function showTab(name) {
-  ['revisions', 'dashboard'].forEach(function (n) {
+  ['revisions', 'dashboard', 'history'].forEach(function (n) {
     document.getElementById(n).classList.toggle('hidden', n !== name);
     document.getElementById('tab-' + n).classList.toggle('active', n === name);
   });
   if (name === 'dashboard' && !dash) loadDashboard(false);
 }
+
+/* ---------------- Version history ----------------
+ * Add a row at the top for every release, and update CHANGELOG.md to match.
+ * "ref" is the git commit on the development branch.
+ */
+var APP_VERSIONS = [
+  { v: '1.4', date: '2026-12-07', ref: 'this commit', changes: [
+    'Added this Version history tab and CHANGELOG.md.'] },
+  { v: '1.3.1', date: '2026-12-04', ref: 'e57f046', changes: [
+    'Setup log no longer says the Claude API key is required.'] },
+  { v: '1.3', date: '2026-12-03', ref: 'eecaf39', changes: [
+    'The Claude API key is now optional. There are three ways to draft questions: copy a prompt into a Claude chat and paste the reply back (default), write the questions yourself, or generate through the Claude API (disabled until the key is set).',
+    'Pasted replies are checked before saving. Added “+ Add question” to the editor.'] },
+  { v: '1.2', date: '2026-12-03', ref: '54b8eca', changes: [
+    'Each new revision is compared against the last major revision, so changes made in minor revisions in between are included in the quiz.',
+    'Added the Compared Rev column to the tracker and a note on each card when the comparison skips minor revisions.'] },
+  { v: '1.1', date: '2026-12-03', ref: '9f3f5ee', changes: [
+    'Quizzes are only made for major revisions (no decimal). Minor revisions ([major].[minor]) are ignored.',
+    'Pass mark raised to 100%. Retakes are unlimited and every attempt is logged in the Attempts tab.',
+    'Due date is 15 calendar days after sending. Admins can override a status or due date with a required comment.',
+    'Staff emails are generated as [first name][first initial of last name]@trexorobotics.com.'] },
+  { v: '1.0', date: '2026-12-03', ref: '73f611b', changes: [
+    'First release: detects DCR folders in In Implementation, reads the DCR change table and finds the new and previous revisions in the QMS folder.',
+    'Suggests a question count from the paragraph differences. The admin chooses the count and reviews and edits the questions.',
+    'Creates the Google Form quiz in the Training Forms folder, and suggests recipients from the Master List and Employee Register.',
+    'Emails go out only after the admin reviews the recipients and the exact text. Dashboard of in-progress and overdue trainings with reminders. Audit log.'] }
+];
+function renderVersions() {
+  document.getElementById('verNow').textContent = 'Current version ' + APP_VERSIONS[0].v;
+  document.getElementById('verTbl').innerHTML = '<tr><th>Version</th><th>Date</th><th>Changes</th><th>Ref</th></tr>' +
+    APP_VERSIONS.map(function (r) {
+      return '<tr><td><strong>' + esc(r.v) + '</strong></td><td>' + esc(r.date) + '</td><td><ul>' +
+        r.changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></td><td class="meta">' + esc(r.ref) + '</td></tr>';
+    }).join('');
+}
+renderVersions();
 
 /* ---------------- Admin: revisions ---------------- */
 
@@ -275,7 +318,7 @@ function refreshState(s) { state = s; renderRevisions(); }
 function load() {
   call('getAppState').then(function (s) {
     state = s;
-    document.getElementById('who').textContent = s.user + (s.isAdmin ? ' · admin' : '');
+    document.getElementById('who').textContent = s.user + (s.isAdmin ? ' · admin' : '') + ' · v' + APP_VERSIONS[0].v;
     if (s.isAdmin) {
       document.getElementById('tab-revisions').classList.remove('hidden');
       document.getElementById('remindBox').classList.remove('hidden');
